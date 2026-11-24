@@ -1,8 +1,6 @@
 import json
 import re
 import shutil
-import subprocess
-import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -13,89 +11,7 @@ from hypothesis import strategies as st
 
 from ledgermart_dbt.loader import load_raw
 
-ROOT = Path(__file__).resolve().parent.parent
-DBT = Path(sys.executable).parent / "dbt"
-TABLES = [
-    "ap_invoices",
-    "ap_payments",
-    "ar_invoices",
-    "ar_receipts",
-    "bank_transactions",
-    "chart_of_accounts",
-    "customers",
-    "journal_lines",
-    "labels",
-    "reconciling_items",
-    "vendors",
-]
-MONEY = {
-    "ap_invoices": "amount_cents",
-    "ap_payments": "amount_cents",
-    "ar_invoices": "amount_cents",
-    "ar_receipts": "amount_cents",
-    "bank_transactions": "amount_cents",
-    "reconciling_items": "amount_cents",
-    "journal_lines": "debit_cents + credit_cents",
-}
-
-
-def run_dbt(command: str, db: Path, work: Path) -> dict[str, str]:
-    env = {
-        "PATH": str(DBT.parent),
-        "LEDGERMART_DB": str(db),
-        "DBT_PROJECT_DIR": str(ROOT),
-        "DBT_PROFILES_DIR": str(ROOT / "profiles" / "duckdb"),
-        "DBT_TARGET_PATH": str(work / "target"),
-        "DBT_LOG_PATH": str(work / "logs"),
-        "DBT_PARTIAL_PARSE": "false",
-    }
-    done = subprocess.run(
-        [str(DBT), *command.split()], env=env, capture_output=True, text=True
-    )
-    results: dict[str, str] = {"exit": str(done.returncode), "out": done.stdout}
-    path = work / "target" / "run_results.json"
-    if path.is_file():
-        for item in json.loads(path.read_text(encoding="utf-8"))["results"]:
-            results[item["unique_id"].split(".")[2]] = item["status"]
-    return results
-
-
-def failed(results: dict[str, str]) -> list[str]:
-    bad = {"fail", "error"}
-    return sorted(name for name, status in results.items() if status in bad)
-
-
-@pytest.fixture(scope="module")
-def source(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    folder = tmp_path_factory.mktemp("synthbiz")
-    command = [sys.executable, "-m", "synthbiz", "generate", "--seed", "1"]
-    command += ["--months", "2", "--size", "small", "--out", str(folder)]
-    subprocess.run(command, check=True, capture_output=True)
-    return folder
-
-
-@pytest.fixture(scope="module")
-def loaded(source: Path, tmp_path_factory: pytest.TempPathFactory) -> Path:
-    db = tmp_path_factory.mktemp("loaded") / "base.duckdb"
-    load_raw(source, db)
-    return db
-
-
-@pytest.fixture
-def fresh(loaded: Path, tmp_path: Path) -> Path:
-    db = tmp_path / "work.duckdb"
-    shutil.copyfile(loaded, db)
-    return db
-
-
-@pytest.fixture(scope="module")
-def built(loaded: Path, tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
-    work = tmp_path_factory.mktemp("clean")
-    db = work / "clean.duckdb"
-    shutil.copyfile(loaded, db)
-    results = run_dbt("build", db, work)
-    (work / "results.json").write_text(json.dumps(results), encoding="utf-8")
-    return {"db": db, "work": work}
+from .dbt_helpers import MONEY, ROOT, TABLES, failed, run_dbt
 
 
 def test_clean_build_passes(built: dict[str, Path]) -> None:
@@ -104,7 +20,9 @@ def test_clean_build_passes(built: dict[str, Path]) -> None:
     assert failed(results) == []
     models = [name for name in results if name.startswith("stg_")]
     assert sorted(models) == sorted(f"stg_{table}" for table in TABLES)
-    tests = [n for n in results if n not in models and n not in ("exit", "out")]
+    skip = ("exit", "out", "unit:")
+    tests = [n for n in results if n not in models and not n.startswith(skip)]
+    tests = [n for n in tests if "_int_" not in n and not n.startswith("int_")]
     assert len(tests) == 124
     assert "unique_stg_journal_lines_line_id" in tests
     assert "unique_stg_chart_of_accounts_account_id" in tests
@@ -138,7 +56,9 @@ def test_every_model_and_column_has_a_description(built: dict[str, Path]) -> Non
         for node in manifest["nodes"].values()
         if node["resource_type"] == "model"
     }
-    assert len(models) == len(TABLES)
+    staging = {k: v for k, v in models.items() if k.startswith("stg_")}
+    assert len(staging) == len(TABLES)
+    assert len(models) == len(TABLES) + 6
     con = duckdb.connect(str(built["db"]), read_only=True)
     for name, node in models.items():
         assert node["description"].strip()
