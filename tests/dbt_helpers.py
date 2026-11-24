@@ -1,7 +1,9 @@
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 DBT = Path(sys.executable).parent / "dbt"
@@ -55,3 +57,46 @@ def run_dbt(command: str, db: Path, work: Path, project: Path = ROOT) -> dict[st
 def failed(results: dict[str, str]) -> list[str]:
     bad = {"fail", "error"}
     return sorted(name for name, status in results.items() if status in bad)
+
+
+def read_manifest(work: Path) -> dict[str, Any]:
+    path = work / "target" / "manifest.json"
+    manifest: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    return manifest
+
+
+def model_names(manifest: dict[str, Any], folder: str) -> list[str]:
+    prefix = f"models/{folder}/"
+    return sorted(
+        node["name"]
+        for node in manifest["nodes"].values()
+        if node["resource_type"] == "model"
+        and node["original_file_path"].startswith(prefix)
+    )
+
+
+def data_test_names(manifest: dict[str, Any], folder: str) -> list[str]:
+    models = set(model_names(manifest, folder))
+    return sorted(
+        node["name"]
+        for node in manifest["nodes"].values()
+        if node["resource_type"] == "test"
+        and node.get("attached_node", "").split(".")[-1] in models
+    )
+
+
+def unit_test_names(manifest: dict[str, Any], folder: str) -> list[str]:
+    prefix = f"models/{folder}/"
+    return sorted(
+        node["name"]
+        for node in manifest["unit_tests"].values()
+        if node["original_file_path"].startswith(prefix)
+    )
+
+
+def copy_project(target: Path) -> Path:
+    target.mkdir(parents=True, exist_ok=True)
+    for name in ("models", "macros"):
+        shutil.copytree(ROOT / name, target / name)
+    shutil.copy(ROOT / "dbt_project.yml", target / "dbt_project.yml")
+    return target

@@ -6,7 +6,15 @@ from typing import Any
 import duckdb
 import pytest
 
-from .dbt_helpers import ROOT, failed, run_dbt
+from .dbt_helpers import (
+    ROOT,
+    copy_project,
+    data_test_names,
+    failed,
+    read_manifest,
+    run_dbt,
+    unit_test_names,
+)
 
 MODELS = [
     "int_ap_open_items",
@@ -16,9 +24,18 @@ MODELS = [
     "int_journal_lines_enriched",
     "int_month_ends",
 ]
+DIMENSION_TESTS = [
+    "relationships_int_cash_bank_bridge_month_end__date_day__ref_dim_date_",
+    "relationships_int_journal_lines_enriched_account_id__account_id__ref_dim_account_",
+    "relationships_int_journal_lines_enriched_period_end__date_day__ref_dim_date_",
+    "relationships_int_journal_lines_enriched_posting_date__date_day__ref_dim_date_",
+    "relationships_int_month_ends_month_end__date_day__ref_dim_date_",
+]
 UNIT_TESTS = [
     "ap_open_items_follow_payments_to_date",
+    "ap_overpayment_shows_negative_open_amount",
     "ar_open_items_follow_receipts_to_date",
+    "ar_overpayment_shows_negative_open_amount",
     "cash_bridge_ties_bank_plus_reconciling_items",
     "close_window_line_keeps_previous_period",
     "credit_normal_account_signs",
@@ -51,11 +68,14 @@ def test_clean_build_runs_models_and_unit_tests(built: dict[str, Path]) -> None:
     assert failed(results) == []
     for model in MODELS:
         assert results[model] == "success"
-    units = sorted(k[5:] for k in results if k.startswith("unit:"))
+    manifest = read_manifest(built["work"])
+    units = unit_test_names(manifest, "intermediate")
     assert units == UNIT_TESTS
     assert all(results[f"unit:{name}"] == "pass" for name in UNIT_TESTS)
-    tests = [n for n in results if "_int_" in n and not n.startswith("unit:")]
-    assert len(tests) == 41
+    tests = data_test_names(manifest, "intermediate")
+    assert set(DIMENSION_TESTS) <= set(tests)
+    assert "unique_int_month_ends_month_end" in tests
+    assert all(results[name] == "pass" for name in tests)
 
 
 def test_intermediate_models_are_tables(built: dict[str, Path]) -> None:
@@ -129,7 +149,7 @@ def test_open_items_tie_to_control_accounts(built: dict[str, Path]) -> None:
         assert any(total != 0 for _, total in sub)
 
 
-def test_open_items_have_no_zero_rows_and_known_parties(
+def test_open_items_have_no_zero_rows(
     built: dict[str, Path],
 ) -> None:
     zero = rows(
@@ -217,14 +237,7 @@ def test_unbalanced_entry_shows_in_entry_totals(fresh: Path, tmp_path: Path) -> 
 def test_unit_test_fails_when_the_sign_logic_is_broken(
     built: dict[str, Path], tmp_path: Path
 ) -> None:
-    project = tmp_path / "project"
-    for name in ("models", "macros", "dbt_project.yml"):
-        source = ROOT / name
-        if source.is_dir():
-            shutil.copytree(source, project / name)
-        else:
-            project.mkdir(exist_ok=True)
-            shutil.copy(source, project / name)
+    project = copy_project(tmp_path / "project")
     model = project / "models" / "intermediate" / "int_journal_lines_enriched.sql"
     text = model.read_text(encoding="utf-8")
     assert "when 'CREDIT' then lines.credit_cents - lines.debit_cents" in text

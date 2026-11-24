@@ -1,0 +1,162 @@
+version: 2
+
+models:
+  - name: dim_date
+    description: "One row per calendar day from the first day of the earliest month to the last day of the latest month in the journal. The range uses both posting dates and period labels. Line grain facts join on the posting date. Account by period facts join on the period label or the month end. Invoice due dates and bank clearing dates can fall after the last day, so do not join them to this dimension. Synthetic data."
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: date_day
+        description: "Calendar day. Key of the dimension."
+        data_type: date
+        data_tests:
+          - unique
+          - not_null
+      - name: period
+        description: "Accounting period label of the day, YYYY-MM."
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: month_start
+        description: "First day of the month."
+        data_type: date
+        data_tests:
+          - not_null
+      - name: month_end
+        description: "Last day of the month."
+        data_type: date
+        data_tests:
+          - not_null
+      - name: quarter_label
+        description: "Calendar quarter label, for example 2025-Q1."
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: quarter_number
+        description: "Calendar quarter, 1 to 4."
+        data_type: integer
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4]
+                quote: false
+      - name: year_number
+        description: "Calendar year."
+        data_type: integer
+        data_tests:
+          - not_null
+      - name: is_month_end
+        description: "True on the last day of the month."
+        data_type: boolean
+        data_tests:
+          - not_null
+
+  - name: dim_account
+    description: "One row per ledger account, from the chart of accounts. Adds the statement and the report section the account belongs to. Key of the dimension is account_id. Synthetic data."
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: account_id
+        description: "Account number. Key of the dimension."
+        data_type: varchar
+        data_tests:
+          - unique
+          - not_null
+      - name: account_name
+        description: "Account name."
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: account_type
+        description: "ASSET, LIABILITY, EQUITY, REVENUE or EXPENSE."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["ASSET", "LIABILITY", "EQUITY", "REVENUE", "EXPENSE"]
+      - name: normal_balance
+        description: "DEBIT or CREDIT."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["DEBIT", "CREDIT"]
+      - name: role
+        description: "Account role: CASH, AP_CONTROL or AR_CONTROL. Null when the account has no role."
+        data_type: varchar
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["CASH", "AP_CONTROL", "AR_CONTROL"]
+      - name: statement
+        description: "BALANCE_SHEET for asset, liability and equity accounts. INCOME_STATEMENT for revenue and expense accounts."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["BALANCE_SHEET", "INCOME_STATEMENT"]
+      - name: report_section
+        description: "Section of the statement: ASSETS, LIABILITIES, EQUITY, REVENUE or EXPENSES."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["ASSETS", "LIABILITIES", "EQUITY", "REVENUE", "EXPENSES"]
+
+  - name: dim_customer
+    description: "One row per customer, from staging. Key of the dimension is customer_id. Synthetic data."
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: customer_id
+        description: "Customer id. Key of the dimension."
+        data_type: varchar
+        data_tests:
+          - unique
+          - not_null
+      - name: customer_name
+        description: "Customer name."
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: terms_days
+        description: "Payment terms in days."
+        data_type: bigint
+        data_tests:
+          - not_null
+
+  - name: dim_vendor
+    description: "One row per vendor, from staging. It shows the current load only. A snapshot for vendor history is planned for a later change. Key of the dimension is vendor_id. Synthetic data."
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: vendor_id
+        description: "Vendor id. Key of the dimension."
+        data_type: varchar
+        data_tests:
+          - unique
+          - not_null
+      - name: vendor_name
+        description: "Vendor name."
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: category
+        description: "Vendor category."
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: terms_days
+        description: "Payment terms in days."
+        data_type: bigint
+        data_tests:
+          - not_null
