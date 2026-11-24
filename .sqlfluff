@@ -1,6 +1,10 @@
 [sqlfluff]
 dialect = duckdb
 max_line_length = 100
+exclude_rules = structure.column_order, references.keywords, references.quoting
+
+[sqlfluff:templater:jinja:macros]
+source = {% macro source(schema, table) %}{{ schema }}.{{ table }}{% endmacro %}
 
 [sqlfluff:rules:capitalisation.keywords]
 capitalisation_policy = lower

@@ -1,0 +1,7 @@
+ledgermart:
+  target: duckdb
+  outputs:
+    duckdb:
+      type: duckdb
+      path: "{{ env_var('LEDGERMART_DB', 'ledgermart.duckdb') }}"
+      threads: 1

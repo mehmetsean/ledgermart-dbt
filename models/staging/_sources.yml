@@ -1,0 +1,33 @@
+version: 2
+
+sources:
+  - name: raw
+    description: "Tables written by the raw loader (scripts/load_raw.py). Synthetic data."
+    config:
+      loaded_at_field: _loaded_at
+      freshness:
+        warn_after: {count: 1, period: day}
+        error_after: {count: 7, period: day}
+    tables:
+      - name: chart_of_accounts
+        description: "Ledger accounts. The role column marks control and cash accounts."
+      - name: journal_lines
+        description: "One row per journal line. Lines with the same je_id form one entry."
+      - name: vendors
+        description: "Vendor master."
+      - name: ap_invoices
+        description: "Vendor invoices. Each posts to one journal entry."
+      - name: ap_payments
+        description: "Payments to vendors. Each posts to one journal entry."
+      - name: customers
+        description: "Customer master."
+      - name: ar_invoices
+        description: "Customer invoices. Each posts to one journal entry."
+      - name: ar_receipts
+        description: "Customer receipts. Each posts to one journal entry."
+      - name: bank_transactions
+        description: "Bank statement lines. Each clears one payment or receipt, a few business days after its GL date."
+      - name: reconciling_items
+        description: "Items in the GL cash balance but not yet on the bank statement at a month end."
+      - name: labels
+        description: "One row per injected anomaly. Journal anomalies point to the first line of the entry; every line with the same je_id is part of it. A split_invoice label points to the first invoice of the group and lists the others in details."
