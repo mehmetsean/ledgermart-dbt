@@ -1,0 +1,230 @@
+import json
+from pathlib import Path
+from typing import Any
+
+import duckdb
+import pytest
+
+from .dbt_helpers import (
+    ROOT,
+    copy_project,
+    data_test_names,
+    failed,
+    model_names,
+    read_manifest,
+    run_dbt,
+    unit_test_names,
+)
+
+DIMENSIONS = ["dim_account", "dim_customer", "dim_date", "dim_vendor"]
+UNIT_TESTS = [
+    "date_spine_covers_leap_february_and_flags_the_29th",
+    "date_spine_covers_the_period_label_of_a_close_window_line",
+    "date_spine_labels_the_last_quarter_and_year_end",
+]
+SOURCE_DATES = [
+    ("stg_journal_lines", "posting_date"),
+    ("int_journal_lines_enriched", "period_end"),
+    ("stg_ar_invoices", "invoice_date"),
+    ("stg_ar_receipts", "receipt_date"),
+    ("stg_ap_invoices", "invoice_date"),
+    ("stg_ap_payments", "payment_date"),
+    ("stg_reconciling_items", "month_end"),
+]
+
+
+def rows(db: Path, sql: str) -> list[tuple[Any, ...]]:
+    con = duckdb.connect(str(db), read_only=True)
+    out = con.execute(sql).fetchall()
+    con.close()
+    return out
+
+
+def test_clean_build_runs_every_mart_and_its_tests(built: dict[str, Path]) -> None:
+    results = json.loads((built["work"] / "results.json").read_text("utf-8"))
+    assert failed(results) == []
+    manifest = read_manifest(built["work"])
+    assert model_names(manifest, "marts") == DIMENSIONS
+    assert all(results[name] == "success" for name in DIMENSIONS)
+    assert unit_test_names(manifest, "marts") == UNIT_TESTS
+    assert all(results[f"unit:{name}"] == "pass" for name in UNIT_TESTS)
+    tests = data_test_names(manifest, "marts")
+    assert len(tests) > len(DIMENSIONS)
+    assert all(results[name] == "pass" for name in tests)
+
+
+def test_every_mart_has_an_enforced_contract_and_typed_columns(
+    built: dict[str, Path],
+) -> None:
+    manifest = read_manifest(built["work"])
+    for name in DIMENSIONS:
+        node = manifest["nodes"][f"model.ledgermart.{name}"]
+        assert node["config"]["contract"]["enforced"] is True
+        assert node["config"]["materialized"] == "table"
+        assert node["columns"]
+        for column in node["columns"].values():
+            assert column["data_type"]
+
+
+def test_dimension_keys_have_unique_and_not_null_tests(built: dict[str, Path]) -> None:
+    manifest = read_manifest(built["work"])
+    names = data_test_names(manifest, "marts")
+    for table, key in (
+        ("dim_account", "account_id"),
+        ("dim_customer", "customer_id"),
+        ("dim_date", "date_day"),
+        ("dim_vendor", "vendor_id"),
+    ):
+        assert f"unique_{table}_{key}" in names
+        assert f"not_null_{table}_{key}" in names
+
+
+def test_party_and_account_dimensions_match_staging(built: dict[str, Path]) -> None:
+    for dim, stg in (
+        ("dim_account", "stg_chart_of_accounts"),
+        ("dim_customer", "stg_customers"),
+        ("dim_vendor", "stg_vendors"),
+    ):
+        got = rows(built["db"], f"SELECT count(*) FROM {dim}")
+        want = rows(built["db"], f"SELECT count(*) FROM {stg}")
+        assert got == want
+        assert got[0][0] > 0
+
+
+def test_account_sections_follow_account_type(built: dict[str, Path]) -> None:
+    got = rows(
+        built["db"],
+        "SELECT account_type, statement, report_section, count(*) "
+        "FROM dim_account GROUP BY ALL ORDER BY 1",
+    )
+    sections = {(t, s, r) for t, s, r, _ in got}
+    assert sections == {
+        ("ASSET", "BALANCE_SHEET", "ASSETS"),
+        ("EQUITY", "BALANCE_SHEET", "EQUITY"),
+        ("EXPENSE", "INCOME_STATEMENT", "EXPENSES"),
+        ("LIABILITY", "BALANCE_SHEET", "LIABILITIES"),
+        ("REVENUE", "INCOME_STATEMENT", "REVENUE"),
+    }
+
+
+def test_date_spine_is_whole_months_without_gaps(built: dict[str, Path]) -> None:
+    got = rows(
+        built["db"],
+        "SELECT min(date_day), max(date_day), count(*), "
+        "count(*) FILTER (WHERE is_month_end), count(DISTINCT period) FROM dim_date",
+    )[0]
+    assert str(got[0]) == "2025-01-01"
+    assert str(got[1]) == "2025-02-28"
+    assert got[2] == 31 + 28
+    assert got[3] == 2
+    assert got[4] == 2
+    bad = rows(
+        built["db"],
+        "SELECT count(*) FROM dim_date WHERE period <> strftime(date_day, '%Y-%m') "
+        "OR month_end <> last_day(date_day) OR is_month_end <> (date_day = month_end) "
+        "OR month_start <> date_trunc('month', date_day) "
+        "OR quarter_label <> year_number || '-Q' || quarter_number",
+    )
+    assert bad == [(0,)]
+
+
+def test_date_spine_matches_month_ends_and_covers_every_source_date(
+    built: dict[str, Path],
+) -> None:
+    month_ends = rows(built["db"], "SELECT month_end FROM int_month_ends ORDER BY 1")
+    spine = rows(
+        built["db"], "SELECT date_day FROM dim_date WHERE is_month_end ORDER BY 1"
+    )
+    assert month_ends == spine
+    for table, column in SOURCE_DATES:
+        orphans = rows(
+            built["db"],
+            f"SELECT count(*) FROM {table} WHERE {column} IS NOT NULL "
+            f"AND {column} NOT IN (SELECT date_day FROM dim_date)",
+        )
+        total = rows(built["db"], f"SELECT count(*) FROM {table}")
+        assert total[0][0] > 0
+        assert orphans == [(0,)], (table, column)
+
+
+BREAKS = [
+    (
+        "INSERT INTO raw.chart_of_accounts SELECT * FROM raw.chart_of_accounts "
+        "WHERE account_id = (SELECT min(account_id) FROM raw.chart_of_accounts)",
+        "dim_account",
+        "unique_dim_account_account_id",
+    ),
+    (
+        "INSERT INTO raw.customers SELECT * FROM raw.customers "
+        "WHERE customer_id = (SELECT min(customer_id) FROM raw.customers)",
+        "dim_customer",
+        "unique_dim_customer_customer_id",
+    ),
+    (
+        "UPDATE raw.vendors SET vendor_name = NULL WHERE vendor_id = "
+        "(SELECT min(vendor_id) FROM raw.vendors)",
+        "dim_vendor",
+        "not_null_dim_vendor_vendor_name",
+    ),
+    (
+        "UPDATE raw.chart_of_accounts SET account_type = 'BOGUS' "
+        "WHERE account_id = (SELECT min(account_id) FROM raw.chart_of_accounts)",
+        "dim_account",
+        "accepted_values_dim_account_account_type",
+    ),
+    (
+        "UPDATE raw.journal_lines SET account_id = '9999' WHERE line_id = "
+        "(SELECT min(line_id) FROM raw.journal_lines)",
+        "int_journal_lines_enriched",
+        "relationships_int_journal_lines_enriched_account_id",
+    ),
+]
+
+
+@pytest.mark.parametrize(("sql", "model", "expected"), BREAKS)
+def test_planted_break_fails_the_matching_mart_test(
+    fresh: Path, tmp_path: Path, sql: str, model: str, expected: str
+) -> None:
+    con = duckdb.connect(str(fresh))
+    con.execute(sql)
+    con.close()
+    assert run_dbt("run", fresh, tmp_path)["exit"] == "0"
+    results = run_dbt(f"test --select {model}", fresh, tmp_path)
+    assert results["exit"] != "0"
+    bad = failed(results)
+    assert bad
+    assert any(name.startswith(expected) for name in bad), bad
+
+
+def test_contract_rejects_a_missing_column(
+    built: dict[str, Path], tmp_path: Path
+) -> None:
+    project = copy_project(tmp_path / "project")
+    model = project / "models" / "marts" / "dim_vendor.sql"
+    text = model.read_text(encoding="utf-8")
+    assert "    category,\n" in text
+    model.write_text(text.replace("    category,\n", ""), encoding="utf-8")
+    results = run_dbt("run --select dim_vendor", built["db"], tmp_path, project)
+    assert results["exit"] != "0"
+    assert results["dim_vendor"] == "error"
+
+
+def test_unit_test_fails_when_the_month_end_flag_is_broken(
+    built: dict[str, Path], tmp_path: Path
+) -> None:
+    project = copy_project(tmp_path / "project")
+    model = project / "models" / "marts" / "dim_date.sql"
+    text = model.read_text(encoding="utf-8")
+    old = "date_day = last_day(date_day) as is_month_end"
+    assert old in text
+    model.write_text(text.replace(old, "false as is_month_end"), encoding="utf-8")
+    results = run_dbt("test --select test_type:unit", built["db"], tmp_path, project)
+    assert results["exit"] != "0"
+    assert failed(results) == [f"unit:{name}" for name in UNIT_TESTS]
+
+
+@pytest.mark.parametrize("name", DIMENSIONS)
+def test_marts_do_not_read_raw_directly(name: str) -> None:
+    text = (ROOT / "models" / "marts" / f"{name}.sql").read_text("utf-8")
+    assert "source(" not in text
+    assert "raw." not in text

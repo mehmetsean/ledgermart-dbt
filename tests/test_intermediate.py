@@ -8,6 +8,7 @@ import pytest
 
 from .dbt_helpers import (
     ROOT,
+    copy_project,
     data_test_names,
     failed,
     read_manifest,
@@ -228,14 +229,7 @@ def test_unbalanced_entry_shows_in_entry_totals(fresh: Path, tmp_path: Path) -> 
 def test_unit_test_fails_when_the_sign_logic_is_broken(
     built: dict[str, Path], tmp_path: Path
 ) -> None:
-    project = tmp_path / "project"
-    for name in ("models", "macros", "dbt_project.yml"):
-        source = ROOT / name
-        if source.is_dir():
-            shutil.copytree(source, project / name)
-        else:
-            project.mkdir(exist_ok=True)
-            shutil.copy(source, project / name)
+    project = copy_project(tmp_path / "project")
     model = project / "models" / "intermediate" / "int_journal_lines_enriched.sql"
     text = model.read_text(encoding="utf-8")
     assert "when 'CREDIT' then lines.credit_cents - lines.debit_cents" in text

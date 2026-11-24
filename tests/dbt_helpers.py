@@ -1,4 +1,5 @@
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -91,3 +92,11 @@ def unit_test_names(manifest: dict[str, Any], folder: str) -> list[str]:
         for node in manifest["unit_tests"].values()
         if node["original_file_path"].startswith(prefix)
     )
+
+
+def copy_project(target: Path) -> Path:
+    target.mkdir(parents=True, exist_ok=True)
+    for name in ("models", "macros"):
+        shutil.copytree(ROOT / name, target / name)
+    shutil.copy(ROOT / "dbt_project.yml", target / "dbt_project.yml")
+    return target
