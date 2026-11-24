@@ -55,6 +55,8 @@ def test_trial_balance_sums_match_the_journal(built: dict[str, Path]) -> None:
         db,
         "SELECT sum(debit_cents), sum(credit_cents) FROM fct_trial_balance_monthly",
     )
+    found = rows(db, "SELECT count(*) FROM fct_trial_balance_monthly")
+    assert int(str(found[0][0])) > 0
     raw = rows(db, "SELECT sum(debit_cents), sum(credit_cents) FROM raw.journal_lines")
     assert got == raw
     assert got[0][0] == got[0][1]

@@ -34,7 +34,7 @@ The dimensions (models/marts) are tables with enforced contracts: `dim_date` (a 
 2. `uv pip install --python .venv/bin/python -e ".[dev,dbt]"`
 3. `. .venv/bin/activate && scripts/check_all.sh`
 
-Optional: set `LEDGERMART_LICENSE_TEMPLATE` to the path of the license template file to run the template comparison test. CI does not set it, so that test runs only locally and is skipped otherwise.
+Optional: set `LEDGERMART_LICENSE_TEMPLATE` to the path of the license template file to run the template comparison test. The full local check and CI do not set it, so that test is skipped by default and one skipped test in the pytest summary is expected. Set the variable to run it.
 
 The staging tests load generated synthbiz data (synthetic), run `dbt build` on DuckDB in a temporary folder and check that every model and test passes. They also plant a break (a duplicate key, an orphan key, a bad value, a null, a duplicate composite key) and check that the matching test fails. The dimension tests (tests/test_marts.py) check keys, row counts against staging, the date spine, the enforced contracts, and plant a duplicate account, a duplicate customer, a null vendor name, a bad account type and an orphan account to check that the matching test fails. The intermediate tests (tests/test_intermediate.py) check that open items tie to the AR and AP control accounts and that the cash bridge ties to zero on clean data, that a dropped receipt, a shifted bank amount and an unbalanced entry show up in the matching model, and that a unit test fails when the sign logic is broken.
 
