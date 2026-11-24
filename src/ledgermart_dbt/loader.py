@@ -44,20 +44,24 @@ def check_name(name: str) -> str:
     return name
 
 
-def read_rows(path: Path) -> list[int]:
+def check_csv(path: Path, expected: list[str]) -> None:
+    name = path.name
+    want = len(expected)
+    seen = 0
     try:
         with path.open(newline="", encoding="utf-8") as handle:
-            return [len(row) for row in csv.reader(handle)]
+            for number, row in enumerate(csv.reader(handle), start=1):
+                seen = number
+                if number == 1 and row != expected:
+                    raise LoaderError(f"header of {name} does not match schema.json")
+                if len(row) != want:
+                    raise LoaderError(
+                        f"row {number} of {name} has {len(row)} fields, expected {want}"
+                    )
     except UnicodeDecodeError as error:
-        raise LoaderError(f"{path.name} is not valid UTF-8") from error
-
-
-def read_header(path: Path) -> list[str]:
-    try:
-        with path.open(newline="", encoding="utf-8") as handle:
-            return next(csv.reader(handle), [])
-    except UnicodeDecodeError as error:
-        raise LoaderError(f"{path.name} is not valid UTF-8") from error
+        raise LoaderError(f"{name} is not valid UTF-8") from error
+    if seen == 0:
+        raise LoaderError(f"header of {name} does not match schema.json")
 
 
 def verify_sources(
@@ -92,14 +96,7 @@ def verify_sources(
                 f"sha256 mismatch for {name}: manifest {files[name]}, file {actual}"
             )
         expected = [column["name"] for column in spec["columns"]]
-        if read_header(path) != expected:
-            raise LoaderError(f"header of {name} does not match schema.json")
-        for number, width in enumerate(read_rows(path), start=1):
-            if width != len(expected):
-                want = len(expected)
-                raise LoaderError(
-                    f"row {number} of {name} has {width} fields, expected {want}"
-                )
+        check_csv(path, expected)
         hashes[table] = actual
     return hashes
 
