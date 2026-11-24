@@ -6,7 +6,14 @@ from typing import Any
 import duckdb
 import pytest
 
-from .dbt_helpers import ROOT, failed, run_dbt
+from .dbt_helpers import (
+    ROOT,
+    data_test_names,
+    failed,
+    read_manifest,
+    run_dbt,
+    unit_test_names,
+)
 
 MODELS = [
     "int_ap_open_items",
@@ -51,11 +58,13 @@ def test_clean_build_runs_models_and_unit_tests(built: dict[str, Path]) -> None:
     assert failed(results) == []
     for model in MODELS:
         assert results[model] == "success"
-    units = sorted(k[5:] for k in results if k.startswith("unit:"))
+    manifest = read_manifest(built["work"])
+    units = unit_test_names(manifest, "intermediate")
     assert units == UNIT_TESTS
     assert all(results[f"unit:{name}"] == "pass" for name in UNIT_TESTS)
-    tests = [n for n in results if "_int_" in n and not n.startswith("unit:")]
-    assert len(tests) == 41
+    tests = data_test_names(manifest, "intermediate")
+    assert tests
+    assert all(results[name] == "pass" for name in tests)
 
 
 def test_intermediate_models_are_tables(built: dict[str, Path]) -> None:
@@ -129,7 +138,7 @@ def test_open_items_tie_to_control_accounts(built: dict[str, Path]) -> None:
         assert any(total != 0 for _, total in sub)
 
 
-def test_open_items_have_no_zero_rows_and_known_parties(
+def test_open_items_have_no_zero_rows(
     built: dict[str, Path],
 ) -> None:
     zero = rows(

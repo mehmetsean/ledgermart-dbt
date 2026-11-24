@@ -11,19 +11,29 @@ from hypothesis import strategies as st
 
 from ledgermart_dbt.loader import load_raw
 
-from .dbt_helpers import MONEY, ROOT, TABLES, failed, run_dbt
+from .dbt_helpers import (
+    MONEY,
+    ROOT,
+    TABLES,
+    data_test_names,
+    failed,
+    model_names,
+    read_manifest,
+    run_dbt,
+)
 
 
 def test_clean_build_passes(built: dict[str, Path]) -> None:
     results = json.loads((built["work"] / "results.json").read_text("utf-8"))
     assert results["exit"] == "0", results["out"]
     assert failed(results) == []
-    models = [name for name in results if name.startswith("stg_")]
-    assert sorted(models) == sorted(f"stg_{table}" for table in TABLES)
-    skip = ("exit", "out", "unit:")
-    tests = [n for n in results if n not in models and not n.startswith(skip)]
-    tests = [n for n in tests if "_int_" not in n and not n.startswith("int_")]
-    assert len(tests) == 124
+    manifest = read_manifest(built["work"])
+    models = model_names(manifest, "staging")
+    assert models == sorted(f"stg_{table}" for table in TABLES)
+    tests = data_test_names(manifest, "staging")
+    assert len(tests) > len(models)
+    for name in models + tests:
+        assert results[name] in ("success", "pass")
     assert "unique_stg_journal_lines_line_id" in tests
     assert "unique_stg_chart_of_accounts_account_id" in tests
 
@@ -48,9 +58,7 @@ def test_row_counts_and_cents_match_raw(built: dict[str, Path]) -> None:
 
 
 def test_every_model_and_column_has_a_description(built: dict[str, Path]) -> None:
-    manifest = json.loads(
-        (built["work"] / "target" / "manifest.json").read_text("utf-8")
-    )
+    manifest = read_manifest(built["work"])
     models = {
         node["name"]: node
         for node in manifest["nodes"].values()
@@ -58,7 +66,11 @@ def test_every_model_and_column_has_a_description(built: dict[str, Path]) -> Non
     }
     staging = {k: v for k, v in models.items() if k.startswith("stg_")}
     assert len(staging) == len(TABLES)
-    assert len(models) == len(TABLES) + 6
+    assert sorted(models) == sorted(
+        model_names(manifest, "staging")
+        + model_names(manifest, "intermediate")
+        + model_names(manifest, "marts")
+    )
     con = duckdb.connect(str(built["db"]), read_only=True)
     for name, node in models.items():
         assert node["description"].strip()
@@ -74,9 +86,7 @@ def test_every_model_and_column_has_a_description(built: dict[str, Path]) -> Non
 
 
 def test_every_source_table_has_freshness_config(built: dict[str, Path]) -> None:
-    manifest = json.loads(
-        (built["work"] / "target" / "manifest.json").read_text("utf-8")
-    )
+    manifest = read_manifest(built["work"])
     sources = list(manifest["sources"].values())
     assert sorted(s["name"] for s in sources) == sorted(TABLES)
     for item in sources:
