@@ -62,33 +62,41 @@ def test_trial_balance_sums_match_the_journal(built: dict[str, Path]) -> None:
 
 def test_closing_is_the_running_sum_of_the_journal(built: dict[str, Path]) -> None:
     db = built["db"]
-    bad = rows(
+    got = rows(
         db,
-        "SELECT count(*) FROM fct_trial_balance_monthly t "
-        "WHERE t.closing_net_debit_cents <> "
+        "SELECT count(*), "
+        "sum(CASE WHEN t.closing_net_debit_cents <> "
         "(SELECT coalesce(sum(l.debit_cents - l.credit_cents), 0) "
         "FROM raw.journal_lines l "
-        "WHERE l.account_id = t.account_id AND l.period <= t.period)",
+        "WHERE l.account_id = t.account_id AND l.period <= t.period) "
+        "THEN 1 ELSE 0 END) "
+        "FROM fct_trial_balance_monthly t",
     )
-    assert bad == [(0,)]
+    assert got[0][0] > 0  # type: ignore[operator]
+    assert got[0][1] == 0
     first = rows(
         db,
-        "SELECT count(*) FROM fct_trial_balance_monthly "
-        "WHERE period = (SELECT min(period) FROM dim_date) "
-        "AND opening_net_debit_cents <> 0",
+        "SELECT count(*), "
+        "sum(CASE WHEN opening_net_debit_cents <> 0 THEN 1 ELSE 0 END) "
+        "FROM fct_trial_balance_monthly "
+        "WHERE period = (SELECT min(period) FROM dim_date)",
     )
-    assert first == [(0,)]
+    assert first[0][0] > 0  # type: ignore[operator]
+    assert first[0][1] == 0
 
 
 def test_opening_equals_the_previous_closing(built: dict[str, Path]) -> None:
-    bad = rows(
+    got = rows(
         built["db"],
-        "SELECT count(*) FROM fct_trial_balance_monthly t "
+        "SELECT count(*), "
+        "sum(CASE WHEN t.opening_net_debit_cents <> p.closing_net_debit_cents "
+        "THEN 1 ELSE 0 END) "
+        "FROM fct_trial_balance_monthly t "
         "JOIN fct_trial_balance_monthly p ON p.account_id = t.account_id "
-        "AND p.period_end = last_day(t.period_end - interval 1 month) "
-        "WHERE t.opening_net_debit_cents <> p.closing_net_debit_cents",
+        "AND p.period_end = last_day(t.period_end - interval 1 month)",
     )
-    assert bad == [(0,)]
+    assert got[0][0] > 0  # type: ignore[operator]
+    assert got[0][1] == 0
 
 
 UNBALANCE = (
