@@ -8,7 +8,7 @@ A reader who wants to see how a ledger is modeled in dbt (chart of accounts, jou
 
 ## Users
 
-- Hiring managers and senior analytics engineers who open the repo for a few minutes.
+- Senior analytics engineers and BI developers who read the repo for a few minutes.
 - Analytics engineers and BI developers who want a finance dbt starting point.
 - Trainers who need a runnable example with known data.
 

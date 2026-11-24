@@ -6,8 +6,8 @@ Status: accepted
 Source freshness and lineage need a load time and a source hash on each raw row.
 
 ## Options
-1. dbt seeds. They are meant for small static files, and no speed claim is made at generated sizes.
-2. External CSV sources read by the adapter.
+1. dbt seeds, CSV files kept in the repo and loaded by `dbt seed`. No load time or source hash columns come with them.
+2. External CSV files declared as dbt sources.
 3. A small Python loader that is planned to write a raw schema with `_loaded_at` and `_source_sha256` columns.
 
 ## Decision
