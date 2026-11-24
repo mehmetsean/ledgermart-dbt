@@ -1,10 +1,10 @@
 # ledgermart-dbt
 
-ledgermart-dbt is a small, runnable dbt project that models a ledger as a finance star schema on DuckDB. The input is synthetic bookkeeping data. The trial balance is built. The planned output adds an income statement, a balance sheet and AR and AP aging, with tests that encode accounting rules (every journal entry balances, assets equal liabilities plus equity, control accounts tie to open items). One command is planned to build the models, run every test and write a static docs site. No cloud account is planned to be needed.
+ledgermart-dbt is a small, runnable dbt project that models a ledger as a finance star schema on DuckDB. The input is synthetic bookkeeping data. The trial balance, the income statement and the balance sheet are built. The planned output adds AR and AP aging, with tests that encode the rest of the accounting rules (control accounts tie to open items). One command is planned to build the models, run every test and write a static docs site. No cloud account is planned to be needed.
 
 Not affiliated with dbt Labs. dbt and DuckDB are named only to say what the project runs on.
 
-Status: scaffold, raw loader, staging models, intermediate models, dimensions, the general ledger line fact and the monthly trial balance with its first four singular tests. The repo holds the project config, the license, the checks and the design documents. A raw loader (scripts/load_raw.py) checks synthbiz files against their manifest before loading them to DuckDB. The dbt project has one staging view per raw table (models/staging). Intermediate tables (models/intermediate) hold signed journal lines, entry totals, open AR and AP items and a cash to bank bridge. Dimension tables (models/marts) cover dates, accounts, customers and vendors. The facts `fct_gl_line` and `fct_trial_balance_monthly` are in models/marts, and the singular tests are in tests/singular. The other facts and the reports are planned. The plan is in [docs/spec.md](docs/spec.md), the short design is in [docs/design.md](docs/design.md) and the decisions are in [docs/adr](docs/adr).
+Status: scaffold, raw loader, staging models, intermediate models, dimensions, the general ledger line fact and the monthly trial balance, the income statement and the balance sheet, with six singular tests. The repo holds the project config, the license, the checks and the design documents. A raw loader (scripts/load_raw.py) checks synthbiz files against their manifest before loading them to DuckDB. The dbt project has one staging view per raw table (models/staging). Intermediate tables (models/intermediate) hold signed journal lines, entry totals, open AR and AP items and a cash to bank bridge. Dimension tables (models/marts) cover dates, accounts, customers and vendors. The facts `fct_gl_line` and `fct_trial_balance_monthly` and the reports `rpt_income_statement_monthly` and `rpt_balance_sheet_monthly` are in models/marts, and the singular tests are in tests/singular. The other facts and the AR and AP aging reports are planned. The plan is in [docs/spec.md](docs/spec.md), the short design is in [docs/design.md](docs/design.md) and the decisions are in [docs/adr](docs/adr).
 
 ## Layout
 
@@ -14,11 +14,11 @@ flowchart LR
     stg --> int[intermediate models]
     int --> dims[dimensions]
     int --> facts[facts]
-    dims --> rpt[reports, planned]
+    dims --> rpt[reports: statements built, aging planned]
     facts --> rpt
 ```
 
-This diagram shows the planned layers. The raw layer (scripts/load_raw.py), the staging views (models/staging) and the intermediate tables (models/intermediate) and the dimensions, `fct_gl_line` and `fct_trial_balance_monthly` (models/marts) exist. Staging renames, casts and trims, has no joins and keeps money in integer cents. Every staging model and column has a description. Key and code columns have generic tests (unique, not_null, relationships, accepted_values). Source freshness is configured on the raw schema as a load-time check.
+This diagram shows the layers and what is built. The raw layer (scripts/load_raw.py), the staging views (models/staging) and the intermediate tables (models/intermediate) and the dimensions, `fct_gl_line`, `fct_trial_balance_monthly`, `rpt_income_statement_monthly` and `rpt_balance_sheet_monthly` (models/marts) exist. Staging renames, casts and trims, has no joins and keeps money in integer cents. Every staging model and column has a description. Key and code columns have generic tests (unique, not_null, relationships, accepted_values). Source freshness is configured on the raw schema as a load-time check.
 
 The intermediate models (models/intermediate) are tables. They hold the shared logic: `int_journal_lines_enriched` (each line with its account and a signed amount), `int_entry_totals` (debit and credit totals per entry), `int_month_ends`, `int_ar_open_items` and `int_ap_open_items` (invoices with an open amount at each month end) and `int_cash_bank_bridge` (GL cash against the bank balance plus reconciling items at each month end). Dates are compared by posting date, not by period label. They have descriptions, generic tests and eleven dbt unit tests with fixed inputs (credit-normal signs, period assignment for a close-window line, zero-amount lines, open items to date, overpayments, the cash bridge).
 
@@ -26,7 +26,9 @@ The dimensions (models/marts) are tables with enforced contracts: `dim_date` (a 
 
 `fct_gl_line` is an incremental table with grain one journal line and an enforced contract. A run reloads the latest period in the table and the one before it, so a late posting into the previous period is picked up. A full refresh is the reference. Four dbt unit tests cover the filter, including an empty table, and tests/test_fct_gl_line.py checks that a second run after adding a later period, or a late line, equals a full refresh, and that removing the lookback makes the result differ. See [ADR 0006](docs/adr/0006-incremental-fact.md).
 
-`fct_trial_balance_monthly` has one row for every account and month: opening, debits, credits and closing in integer cents, as net debit (a credit balance is negative). It groups by the period label and has no year end close. Three dbt unit tests hold values worked out by hand. Four singular tests in tests/singular check that every journal entry balances, that the trial balance has equal debits and credits and zero opening and closing sums in each period, that its debits and credits per period equal those of `fct_gl_line`, and that no journal line has an unknown account. tests/test_trial_balance.py plants a data break for the entry and account tests, breaks a copy of the model for the balance and match tests, and checks that each one fails. See [ADR 0007](docs/adr/0007-trial-balance.md).
+`fct_trial_balance_monthly` has one row for every account and month: opening, debits, credits and closing in integer cents, as net debit (a credit balance is negative). It groups by the period label and has no year end close. Three dbt unit tests hold values worked out by hand. Four singular tests in tests/singular check, for the trial balance, that every journal entry balances, that the trial balance has equal debits and credits and zero opening and closing sums in each period, that its debits and credits per period equal those of `fct_gl_line`, and that no journal line has an unknown account. tests/test_trial_balance.py plants a data break for the entry and account tests, breaks a copy of the model for the balance and match tests, and checks that each one fails. See [ADR 0007](docs/adr/0007-trial-balance.md).
+
+`rpt_income_statement_monthly` and `rpt_balance_sheet_monthly` are tables with enforced contracts, one row per account and period, built on the trial balance. Revenue, liabilities and equity are shown in their natural sign. The balance sheet has one extra row per period, `NET_INCOME_TO_DATE`, because there is no year end close. Two singular tests check that assets equal liabilities plus equity and that cumulative net income on the income statement equals that row. Two dbt unit tests hold values worked out by hand. See [ADR 0008](docs/adr/0008-financial-statements.md).
 
 ## Check it
 
@@ -46,7 +48,7 @@ The checks run in a fresh virtual environment (steps 1 and 2 under Check it) on 
 
 ## Honest limits
 
-- The project is partly built. The raw loader, the staging views, the intermediate models, the dimensions, `fct_gl_line` and `fct_trial_balance_monthly` are built; the other facts, the reports and the rest are planned.
+- The project is partly built. The raw loader, the staging views, the intermediate models, the dimensions, `fct_gl_line` and `fct_trial_balance_monthly`, the income statement and the balance sheet are built; the other facts, the aging reports and the rest are planned.
 - Only DuckDB is planned to be tested. Cloud warehouse profiles are planned as documentation only.
 - Data is synthetic, generated by synthbiz at the pinned commit (see DATA.md), and from one fictional company. The models are a teaching and reference design. They are not a certified chart of accounts, GAAP or IFRS guidance, or a close or compliance tool.
 

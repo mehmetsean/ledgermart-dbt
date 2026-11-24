@@ -14,7 +14,7 @@ A trial balance lists every account with its opening balance, the debits and cre
 Use option 2. `fct_trial_balance_monthly` has one row for every account in `dim_account` and every month end in `dim_date`. Lines are grouped by the period label and `period_end` is the month end of that label, so the table never uses the posting date.
 
 - Balances are net debit in integer cents: a debit balance is positive and a credit balance is negative. One sign rule keeps the table additive, so the sum over all accounts is zero.
-- The opening balance is the sum of all earlier periods since the first journal month. There is no year end close, so revenue and expense accounts keep their balance across a year end. A report that needs a reset is planned to be done on top of this table.
+- The opening balance is the sum of all earlier periods since the first journal month. There is no year end close, so revenue and expense accounts keep their balance across a year end. The statements on top of this table use a cumulative net income row instead of a reset (ADR 0008).
 - A line with an account that is not in `dim_account` is not in the table. The singular test `assert_no_line_has_an_unknown_account` flags it, and a planted unknown account in tests/test_trial_balance.py shows that the table sums then differ from the journal sums.
 - Period labels are in YYYY-MM form, so sorting them as text sorts them by month. The opening balance window and the previous period logic rely on that.
 - The grid size is accounts times months. The window sum sorts by period inside each account, so it is O(A P log P) for A accounts and P periods.
