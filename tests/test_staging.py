@@ -173,7 +173,9 @@ def test_planted_break_fails_the_matching_test(
     assert results["exit"] != "0"
     bad = failed(results)
     assert bad
-    assert all(name.startswith(expected) for name in bad), bad
+    allowed = (expected, "relationships_fct_ap_open_item_vendor_id")
+    assert all(name.startswith(allowed) for name in bad), bad
+    assert any(name.startswith(expected) for name in bad), bad
 
 
 def test_freshness_passes_for_new_load_and_errors_for_old(

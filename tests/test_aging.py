@@ -1,0 +1,195 @@
+import json
+from pathlib import Path
+
+import duckdb
+import pytest
+
+from .dbt_helpers import copy_project, failed, run_dbt
+from .test_statements import broken_run
+from .test_trial_balance import rows, whole
+
+AR_TIE = "assert_ar_open_items_tie_to_control_account"
+AP_TIE = "assert_ap_open_items_tie_to_control_account"
+AR_REPORT = "assert_ar_aging_ties_to_open_items"
+AP_REPORT = "assert_ap_aging_ties_to_open_items"
+BUCKETS = {
+    "CURRENT",
+    "DAYS_1_30",
+    "DAYS_31_60",
+    "DAYS_61_90",
+    "OVER_90",
+    "NO_DUE_DATE",
+}
+KINDS = [
+    ("ar", "AR_CONTROL", "ar_receipts", "receipt_date"),
+    ("ap", "AP_CONTROL", "ap_payments", "payment_date"),
+]
+
+
+def test_aging_models_and_tests_pass_on_clean_data(built: dict[str, Path]) -> None:
+    results = json.loads((built["work"] / "results.json").read_text("utf-8"))
+    assert failed(results) == []
+    for name in (AR_TIE, AP_TIE, AR_REPORT, AP_REPORT):
+        assert results[name] == "pass"
+    for kind, _, _, _ in KINDS:
+        assert results[f"fct_{kind}_open_item"] == "success"
+        assert results[f"rpt_{kind}_aging"] == "success"
+        assert results[f"unit:{kind}_aging_bucket_edges"] == "pass"
+
+
+@pytest.mark.parametrize(("kind", "role", "table", "column"), KINDS)
+def test_open_item_fact_matches_the_intermediate_model(
+    built: dict[str, Path], kind: str, role: str, table: str, column: str
+) -> None:
+    got = rows(
+        built["db"],
+        f"SELECT count(*), "
+        f"(SELECT count(*) FROM int_{kind}_open_items), "
+        f"(SELECT sum(open_cents) FROM fct_{kind}_open_item), "
+        f"(SELECT sum(open_cents) FROM int_{kind}_open_items) "
+        f"FROM fct_{kind}_open_item",
+    )
+    assert whole(got[0][0]) > 0
+    assert got[0][0] == got[0][1]
+    assert got[0][2] == got[0][3]
+
+
+@pytest.mark.parametrize(("kind", "role", "table", "column"), KINDS)
+def test_buckets_follow_days_past_due(
+    built: dict[str, Path], kind: str, role: str, table: str, column: str
+) -> None:
+    got = rows(
+        built["db"],
+        f"SELECT count(*), "
+        f"sum(CASE WHEN aging_bucket <> CASE "
+        f"WHEN due_date IS NULL THEN 'NO_DUE_DATE' "
+        f"WHEN due_date >= month_end THEN 'CURRENT' "
+        f"WHEN due_date >= month_end - 30 THEN 'DAYS_1_30' "
+        f"WHEN due_date >= month_end - 60 THEN 'DAYS_31_60' "
+        f"WHEN due_date >= month_end - 90 THEN 'DAYS_61_90' "
+        f"ELSE 'OVER_90' END THEN 1 ELSE 0 END) FROM fct_{kind}_open_item",
+    )
+    assert whole(got[0][0]) > 0
+    assert got[0][1] == 0
+
+
+@pytest.mark.parametrize(("kind", "role", "table", "column"), KINDS)
+def test_report_has_every_bucket_at_every_month_end(
+    built: dict[str, Path], kind: str, role: str, table: str, column: str
+) -> None:
+    got = rows(
+        built["db"],
+        f"SELECT count(*), count(DISTINCT aging_bucket), "
+        f"(SELECT count(*) FROM dim_date WHERE is_month_end) "
+        f"FROM rpt_{kind}_aging",
+    )
+    assert got[0][1] == len(BUCKETS)
+    assert got[0][0] == len(BUCKETS) * whole(got[0][2])
+    assert whole(got[0][2]) > 0
+    names = rows(built["db"], f"SELECT DISTINCT aging_bucket FROM rpt_{kind}_aging")
+    assert {name for (name,) in names} == BUCKETS
+
+
+@pytest.mark.parametrize(("kind", "role", "table", "column"), KINDS)
+def test_report_counts_match_the_fact(
+    built: dict[str, Path], kind: str, role: str, table: str, column: str
+) -> None:
+    got = rows(
+        built["db"],
+        f"SELECT (SELECT sum(invoice_count) FROM rpt_{kind}_aging), "
+        f"(SELECT count(*) FROM fct_{kind}_open_item)",
+    )
+    assert got[0][0] == got[0][1]
+    assert whole(got[0][1]) > 0
+
+
+@pytest.mark.parametrize(("kind", "role", "table", "column"), KINDS)
+def test_planted_missing_settlement_fails_only_the_control_tie(
+    fresh: Path, tmp_path: Path, kind: str, role: str, table: str, column: str
+) -> None:
+    con = duckdb.connect(str(fresh))
+    con.execute(
+        f"DELETE FROM raw.{table} WHERE {column} = "
+        f"(SELECT min({column}) FROM raw.{table})"
+    )
+    con.close()
+    assert run_dbt("run", fresh, tmp_path)["exit"] == "0"
+    results = run_dbt("test --select test_type:singular", fresh, tmp_path)
+    assert failed(results) == [f"assert_{kind}_open_items_tie_to_control_account"]
+
+
+@pytest.mark.parametrize(("kind", "role", "table", "column"), KINDS)
+def test_planted_bigger_invoice_fails_the_control_tie_but_not_the_report_tie(
+    fresh: Path, tmp_path: Path, kind: str, role: str, table: str, column: str
+) -> None:
+    con = duckdb.connect(str(fresh))
+    con.execute(
+        f"UPDATE raw.{kind}_invoices SET amount_cents = amount_cents + 100 "
+        f"WHERE invoice_id = (SELECT min(invoice_id) FROM raw.{kind}_invoices)"
+    )
+    con.close()
+    assert run_dbt("run", fresh, tmp_path)["exit"] == "0"
+    results = run_dbt("test --select test_type:singular", fresh, tmp_path)
+    assert f"assert_{kind}_open_items_tie_to_control_account" in failed(results)
+    assert f"assert_{kind}_aging_ties_to_open_items" not in failed(results)
+
+
+@pytest.mark.parametrize(("kind", "role", "table", "column"), KINDS)
+def test_fact_off_by_one_cent_fails_both_ties(
+    built: dict[str, Path],
+    tmp_path: Path,
+    kind: str,
+    role: str,
+    table: str,
+    column: str,
+) -> None:
+    results = broken_run(
+        built,
+        tmp_path,
+        f"fct_{kind}_open_item",
+        "    open_cents,\n",
+        "    open_cents + 1 as open_cents,\n",
+    )
+    assert failed(results) == sorted(
+        [
+            f"assert_{kind}_open_items_tie_to_control_account",
+            f"assert_{kind}_aging_ties_to_open_items",
+        ]
+    )
+
+
+@pytest.mark.parametrize(("kind", "role", "table", "column"), KINDS)
+def test_report_with_zero_amounts_fails_only_the_report_tie(
+    built: dict[str, Path],
+    tmp_path: Path,
+    kind: str,
+    role: str,
+    table: str,
+    column: str,
+) -> None:
+    results = broken_run(
+        built,
+        tmp_path,
+        f"rpt_{kind}_aging",
+        "cast(coalesce(totals.open_cents, 0) as bigint) as open_cents",
+        "cast(0 as bigint) as open_cents",
+    )
+    assert failed(results) == [f"assert_{kind}_aging_ties_to_open_items"]
+
+
+def test_bucket_edge_change_breaks_the_unit_tests(
+    built: dict[str, Path], tmp_path: Path
+) -> None:
+    project = copy_project(tmp_path / "project")
+    for kind in ("ar", "ap"):
+        model = project / "models" / "marts" / f"fct_{kind}_open_item.sql"
+        text = model.read_text(encoding="utf-8")
+        old = "month_end - due_date <= 30 then"
+        assert old in text
+        model.write_text(text.replace(old, "month_end - due_date < 30 then"), "utf-8")
+    results = run_dbt("test --select test_type:unit", built["db"], tmp_path, project)
+    assert results["exit"] != "0"
+    assert failed(results) == [
+        "unit:ap_aging_bucket_edges",
+        "unit:ar_aging_bucket_edges",
+    ]
