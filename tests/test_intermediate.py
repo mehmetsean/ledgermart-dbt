@@ -25,7 +25,9 @@ MODELS = [
 ]
 UNIT_TESTS = [
     "ap_open_items_follow_payments_to_date",
+    "ap_overpayment_shows_negative_open_amount",
     "ar_open_items_follow_receipts_to_date",
+    "ar_overpayment_shows_negative_open_amount",
     "cash_bridge_ties_bank_plus_reconciling_items",
     "close_window_line_keeps_previous_period",
     "credit_normal_account_signs",

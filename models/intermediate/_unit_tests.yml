@@ -136,6 +136,40 @@ unit_tests:
       rows:
         - {month_end: "2025-01-31", invoice_id: "I2", invoice_cents: 700, payment_cents: 200, open_cents: 500}
 
+  - name: ar_overpayment_shows_negative_open_amount
+    description: "A receipt larger than the invoice leaves a negative open amount. The row is kept, so a credit balance stays visible."
+    model: int_ar_open_items
+    given:
+      - input: ref('int_month_ends')
+        rows:
+          - {month_end: "2025-01-31"}
+      - input: ref('stg_ar_invoices')
+        rows:
+          - {invoice_id: "I1", customer_id: "C1", invoice_date: "2025-01-10", amount_cents: 1000}
+      - input: ref('stg_ar_receipts')
+        rows:
+          - {receipt_id: "R1", invoice_id: "I1", receipt_date: "2025-01-20", amount_cents: 1250}
+    expect:
+      rows:
+        - {month_end: "2025-01-31", invoice_id: "I1", invoice_cents: 1000, receipt_cents: 1250, open_cents: -250}
+
+  - name: ap_overpayment_shows_negative_open_amount
+    description: "A payment larger than the invoice leaves a negative open amount. The row is kept, so a debit balance stays visible."
+    model: int_ap_open_items
+    given:
+      - input: ref('int_month_ends')
+        rows:
+          - {month_end: "2025-01-31"}
+      - input: ref('stg_ap_invoices')
+        rows:
+          - {invoice_id: "I1", vendor_id: "V1", invoice_date: "2025-01-10", amount_cents: 1000}
+      - input: ref('stg_ap_payments')
+        rows:
+          - {payment_id: "P1", invoice_id: "I1", payment_date: "2025-01-20", amount_cents: 1100}
+    expect:
+      rows:
+        - {month_end: "2025-01-31", invoice_id: "I1", invoice_cents: 1000, payment_cents: 1100, open_cents: -100}
+
   - name: cash_bridge_ties_bank_plus_reconciling_items
     description: "GL cash of 900 equals bank 1000 plus an outstanding payment of minus 100."
     model: int_cash_bank_bridge
