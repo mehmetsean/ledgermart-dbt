@@ -18,7 +18,7 @@ Use option 3.
 - Facts at account by period grain (the trial balance, the income statement and the balance sheet are built) group by the period label and join to `dim_date` on its `month_end` column, on the row where `is_month_end` is true. In `int_journal_lines_enriched` the same date is called `period_end`. These facts never use the posting date.
 - The existing open item and cash bridge models compare dates as of a month end by posting, invoice, payment and receipt dates. That is an as-of rule for sub-ledgers and bank data, which have no period label. The tie to the control accounts on the posting date basis is tested. A later fact that compares the two bases has to show the close-window lines as a named difference.
 - Dimension keys are the natural ids from the source. There is one source and one load, so surrogate keys would add joins and no safety.
-- `dim_date` stops at the last journal month. Due dates and bank clearing dates can fall later, so they are not joined to it. Aging, which is planned, is to compare them to the month end, not to a dimension row.
+- `dim_date` stops at the last journal month. Due dates and bank clearing dates can fall later, so they are not joined to it. Aging compares them to the month end, not to a dimension row (ADR 0009).
 
 ## Consequences
 - The date range depends on the journal. A report for a month with no lines is not in the spine.

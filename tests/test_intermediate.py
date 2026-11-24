@@ -32,8 +32,10 @@ DIMENSION_TESTS = [
     "relationships_int_month_ends_month_end__date_day__ref_dim_date_",
 ]
 UNIT_TESTS = [
+    "ap_early_payment_counts_once_the_invoice_exists",
     "ap_open_items_follow_payments_to_date",
     "ap_overpayment_shows_negative_open_amount",
+    "ar_early_receipt_counts_once_the_invoice_exists",
     "ar_open_items_follow_receipts_to_date",
     "ar_overpayment_shows_negative_open_amount",
     "cash_bridge_ties_bank_plus_reconciling_items",
@@ -191,7 +193,7 @@ def test_dropped_receipt_leaves_ar_above_control(fresh: Path, tmp_path: Path) ->
     results = edit_and_build(
         fresh, tmp_path, "DELETE FROM raw.ar_receipts WHERE receipt_id = 'ARR-000003'"
     )
-    assert failed(results) == []
+    assert failed(results) == ["assert_ar_open_items_tie_to_control_account"]
     gl = rows(fresh, GL_BY_ROLE.format(role="AR_CONTROL"))
     sub = rows(
         fresh,

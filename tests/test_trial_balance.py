@@ -13,7 +13,18 @@ ACCOUNTS = "assert_no_line_has_an_unknown_account"
 MATCH = "assert_trial_balance_matches_gl_line"
 SHEET = "assert_balance_sheet_balances"
 INCOME = "assert_net_income_ties_to_balance_sheet"
-SINGULAR = [ENTRIES, BALANCE, ACCOUNTS, MATCH, SHEET, INCOME]
+SINGULAR = [
+    ENTRIES,
+    BALANCE,
+    ACCOUNTS,
+    MATCH,
+    SHEET,
+    INCOME,
+    "assert_ar_open_items_tie_to_control_account",
+    "assert_ap_open_items_tie_to_control_account",
+    "assert_ar_aging_ties_to_open_items",
+    "assert_ap_aging_ties_to_open_items",
+]
 FIRST_LINE = "(SELECT min(line_id) FROM raw.journal_lines)"
 
 

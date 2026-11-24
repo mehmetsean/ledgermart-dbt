@@ -374,3 +374,229 @@ models:
         data_type: bigint
         data_tests:
           - not_null
+
+  - name: fct_ar_open_item
+    description: "One row per AR invoice with a non-zero open amount at a month end. Built on int_ar_open_items, so dates compare by posting date (ADR 0005). Days past due is the month end minus the due date. The aging bucket is CURRENT when the invoice is not yet due, DAYS_1_30 for 1 to 30 days past due, DAYS_31_60, DAYS_61_90, OVER_90 for 91 days or more, and NO_DUE_DATE when the due date is null (ADR 0009). An overpaid invoice keeps its row with a negative open amount. The sum of open_cents at a month end is checked against the balance of the AR control account by a singular test. Money stays in integer cents. Synthetic data."
+    config:
+      contract:
+        enforced: true
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [month_end, invoice_id]
+    columns:
+      - name: month_end
+        description: "Month end the balance is taken at."
+        data_type: date
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: month_end
+      - name: invoice_id
+        description: "AR invoice id."
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: customer_id
+        description: "Customer id."
+        data_type: varchar
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_customer')
+                field: customer_id
+      - name: invoice_number
+        description: "Invoice number."
+        data_type: varchar
+      - name: invoice_date
+        description: "Invoice date."
+        data_type: date
+        data_tests:
+          - not_null
+      - name: due_date
+        description: "Due date. Null when the source has none."
+        data_type: date
+      - name: invoice_cents
+        description: "Invoice amount in cents."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: receipt_cents
+        description: "Sum of receipts dated on or before the month end, in cents."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: open_cents
+        description: "Invoice amount minus receipts, in cents. Never zero. Negative for an overpaid invoice."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: days_past_due
+        description: "Month end minus due date, in days. Negative when the invoice is not yet due. Null when the due date is null."
+        data_type: integer
+      - name: aging_bucket
+        description: "CURRENT (days past due 0 or less), DAYS_1_30, DAYS_31_60, DAYS_61_90, OVER_90 or NO_DUE_DATE."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["CURRENT", "DAYS_1_30", "DAYS_31_60", "DAYS_61_90", "OVER_90", "NO_DUE_DATE"]
+
+  - name: fct_ap_open_item
+    description: "One row per AP invoice with a non-zero open amount at a month end. Built on int_ap_open_items, so dates compare by posting date (ADR 0005). Days past due is the month end minus the due date. The aging bucket is CURRENT when the invoice is not yet due, DAYS_1_30 for 1 to 30 days past due, DAYS_31_60, DAYS_61_90, OVER_90 for 91 days or more, and NO_DUE_DATE when the due date is null (ADR 0009). An overpaid invoice keeps its row with a negative open amount. The sum of open_cents at a month end is checked against the balance of the AP control account by a singular test. Money stays in integer cents. Synthetic data."
+    config:
+      contract:
+        enforced: true
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [month_end, invoice_id]
+    columns:
+      - name: month_end
+        description: "Month end the balance is taken at."
+        data_type: date
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: month_end
+      - name: invoice_id
+        description: "AP invoice id."
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: vendor_id
+        description: "Vendor id."
+        data_type: varchar
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_vendor')
+                field: vendor_id
+      - name: invoice_number
+        description: "Invoice number."
+        data_type: varchar
+      - name: invoice_date
+        description: "Invoice date."
+        data_type: date
+        data_tests:
+          - not_null
+      - name: due_date
+        description: "Due date. Null when the source has none."
+        data_type: date
+      - name: invoice_cents
+        description: "Invoice amount in cents."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: payment_cents
+        description: "Sum of payments dated on or before the month end, in cents."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: open_cents
+        description: "Invoice amount minus payments, in cents. Never zero. Negative for an overpaid invoice."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: days_past_due
+        description: "Month end minus due date, in days. Negative when the invoice is not yet due. Null when the due date is null."
+        data_type: integer
+      - name: aging_bucket
+        description: "CURRENT (days past due 0 or less), DAYS_1_30, DAYS_31_60, DAYS_61_90, OVER_90 or NO_DUE_DATE."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["CURRENT", "DAYS_1_30", "DAYS_31_60", "DAYS_61_90", "OVER_90", "NO_DUE_DATE"]
+
+  - name: rpt_ar_aging
+    description: "AR aging report, one row per month end and aging bucket, with the invoice count and the open amount. Every bucket appears at every month end, with zeros when it holds no invoice. Built on fct_ar_open_item. A singular test checks that the open amounts of one month end add up to the fact total. Money stays in integer cents. Synthetic data."
+    config:
+      contract:
+        enforced: true
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [month_end, aging_bucket]
+    columns:
+      - name: month_end
+        description: "Month end the balance is taken at."
+        data_type: date
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: month_end
+      - name: aging_bucket
+        description: "Aging bucket, as in fct_ar_open_item."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["CURRENT", "DAYS_1_30", "DAYS_31_60", "DAYS_61_90", "OVER_90", "NO_DUE_DATE"]
+      - name: bucket_order
+        description: "Sort order of the bucket, 1 for CURRENT to 6 for NO_DUE_DATE."
+        data_type: integer
+        data_tests:
+          - not_null
+      - name: invoice_count
+        description: "Number of open invoices in the bucket at the month end."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: open_cents
+        description: "Sum of open amounts in the bucket, in cents."
+        data_type: bigint
+        data_tests:
+          - not_null
+
+  - name: rpt_ap_aging
+    description: "AP aging report, one row per month end and aging bucket, with the invoice count and the open amount. Every bucket appears at every month end, with zeros when it holds no invoice. Built on fct_ap_open_item. A singular test checks that the open amounts of one month end add up to the fact total. Money stays in integer cents. Synthetic data."
+    config:
+      contract:
+        enforced: true
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [month_end, aging_bucket]
+    columns:
+      - name: month_end
+        description: "Month end the balance is taken at."
+        data_type: date
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: month_end
+      - name: aging_bucket
+        description: "Aging bucket, as in fct_ap_open_item."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["CURRENT", "DAYS_1_30", "DAYS_31_60", "DAYS_61_90", "OVER_90", "NO_DUE_DATE"]
+      - name: bucket_order
+        description: "Sort order of the bucket, 1 for CURRENT to 6 for NO_DUE_DATE."
+        data_type: integer
+        data_tests:
+          - not_null
+      - name: invoice_count
+        description: "Number of open invoices in the bucket at the month end."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: open_cents
+        description: "Sum of open amounts in the bucket, in cents."
+        data_type: bigint
+        data_tests:
+          - not_null

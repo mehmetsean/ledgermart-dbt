@@ -448,3 +448,159 @@ unit_tests:
         - {account_id: "2000", period: "2025-02", period_end: "2025-02-28", report_section: "LIABILITIES", amount_cents: 500}
         - {account_id: "3000", period: "2025-02", period_end: "2025-02-28", report_section: "EQUITY", amount_cents: 300}
         - {account_id: "NET_INCOME_TO_DATE", period: "2025-02", period_end: "2025-02-28", report_section: "EQUITY", amount_cents: 650}
+
+  - name: ar_aging_bucket_edges
+    description: "Days past due of 0, 30, 31, 60, 61 and 90 land in CURRENT, DAYS_1_30, DAYS_31_60, DAYS_31_60, DAYS_61_90 and DAYS_61_90. The cases 1 day past due, 91 days past due and 1 day before the due date sit on the other side of the edges. A null due date goes to NO_DUE_DATE with null days. An overpaid invoice keeps its negative open amount and its bucket."
+    model: fct_ar_open_item
+    given:
+      - input: ref('int_ar_open_items')
+        rows:
+          - {month_end: "2025-06-30", invoice_id: "I1", customer_id: "C1", due_date: "2025-06-30", invoice_cents: 1000, receipt_cents: 0, open_cents: 1000}
+          - {month_end: "2025-06-30", invoice_id: "I2", customer_id: "C1", due_date: "2025-06-29", invoice_cents: 1000, receipt_cents: 0, open_cents: 1000}
+          - {month_end: "2025-06-30", invoice_id: "I3", customer_id: "C1", due_date: "2025-05-31", invoice_cents: 1000, receipt_cents: 0, open_cents: 1000}
+          - {month_end: "2025-06-30", invoice_id: "I4", customer_id: "C1", due_date: "2025-05-30", invoice_cents: 1000, receipt_cents: 0, open_cents: 1000}
+          - {month_end: "2025-06-30", invoice_id: "I5", customer_id: "C1", due_date: "2025-05-01", invoice_cents: 1000, receipt_cents: 0, open_cents: 1000}
+          - {month_end: "2025-06-30", invoice_id: "I6", customer_id: "C1", due_date: "2025-04-30", invoice_cents: 1000, receipt_cents: 0, open_cents: 1000}
+          - {month_end: "2025-06-30", invoice_id: "I7", customer_id: "C1", due_date: "2025-04-01", invoice_cents: 1000, receipt_cents: 0, open_cents: 1000}
+          - {month_end: "2025-06-30", invoice_id: "I8", customer_id: "C1", due_date: "2025-03-31", invoice_cents: 1000, receipt_cents: 0, open_cents: 1000}
+          - {month_end: "2025-06-30", invoice_id: "I9", customer_id: "C1", due_date: "2025-07-01", invoice_cents: 1000, receipt_cents: 0, open_cents: 1000}
+          - {month_end: "2025-06-30", invoice_id: "I10", customer_id: "C1", due_date: null, invoice_cents: 500, receipt_cents: 0, open_cents: 500}
+          - {month_end: "2025-06-30", invoice_id: "I11", customer_id: "C1", due_date: "2025-05-01", invoice_cents: 1000, receipt_cents: 1250, open_cents: -250}
+    expect:
+      rows:
+        - {invoice_id: "I1", days_past_due: 0, aging_bucket: "CURRENT", open_cents: 1000}
+        - {invoice_id: "I2", days_past_due: 1, aging_bucket: "DAYS_1_30", open_cents: 1000}
+        - {invoice_id: "I3", days_past_due: 30, aging_bucket: "DAYS_1_30", open_cents: 1000}
+        - {invoice_id: "I4", days_past_due: 31, aging_bucket: "DAYS_31_60", open_cents: 1000}
+        - {invoice_id: "I5", days_past_due: 60, aging_bucket: "DAYS_31_60", open_cents: 1000}
+        - {invoice_id: "I6", days_past_due: 61, aging_bucket: "DAYS_61_90", open_cents: 1000}
+        - {invoice_id: "I7", days_past_due: 90, aging_bucket: "DAYS_61_90", open_cents: 1000}
+        - {invoice_id: "I8", days_past_due: 91, aging_bucket: "OVER_90", open_cents: 1000}
+        - {invoice_id: "I9", days_past_due: -1, aging_bucket: "CURRENT", open_cents: 1000}
+        - {invoice_id: "I10", days_past_due: null, aging_bucket: "NO_DUE_DATE", open_cents: 500}
+        - {invoice_id: "I11", days_past_due: 60, aging_bucket: "DAYS_31_60", open_cents: -250}
+
+  - name: ap_aging_bucket_edges
+    description: "Days past due of 0, 30, 31, 60, 61 and 90 land in CURRENT, DAYS_1_30, DAYS_31_60, DAYS_31_60, DAYS_61_90 and DAYS_61_90. The cases 1 day past due, 91 days past due and 1 day before the due date sit on the other side of the edges. A null due date goes to NO_DUE_DATE with null days. An overpaid invoice keeps its negative open amount and its bucket."
+    model: fct_ap_open_item
+    given:
+      - input: ref('int_ap_open_items')
+        rows:
+          - {month_end: "2025-06-30", invoice_id: "I1", vendor_id: "V1", due_date: "2025-06-30", invoice_cents: 1000, payment_cents: 0, open_cents: 1000}
+          - {month_end: "2025-06-30", invoice_id: "I2", vendor_id: "V1", due_date: "2025-06-29", invoice_cents: 1000, payment_cents: 0, open_cents: 1000}
+          - {month_end: "2025-06-30", invoice_id: "I3", vendor_id: "V1", due_date: "2025-05-31", invoice_cents: 1000, payment_cents: 0, open_cents: 1000}
+          - {month_end: "2025-06-30", invoice_id: "I4", vendor_id: "V1", due_date: "2025-05-30", invoice_cents: 1000, payment_cents: 0, open_cents: 1000}
+          - {month_end: "2025-06-30", invoice_id: "I5", vendor_id: "V1", due_date: "2025-05-01", invoice_cents: 1000, payment_cents: 0, open_cents: 1000}
+          - {month_end: "2025-06-30", invoice_id: "I6", vendor_id: "V1", due_date: "2025-04-30", invoice_cents: 1000, payment_cents: 0, open_cents: 1000}
+          - {month_end: "2025-06-30", invoice_id: "I7", vendor_id: "V1", due_date: "2025-04-01", invoice_cents: 1000, payment_cents: 0, open_cents: 1000}
+          - {month_end: "2025-06-30", invoice_id: "I8", vendor_id: "V1", due_date: "2025-03-31", invoice_cents: 1000, payment_cents: 0, open_cents: 1000}
+          - {month_end: "2025-06-30", invoice_id: "I9", vendor_id: "V1", due_date: "2025-07-01", invoice_cents: 1000, payment_cents: 0, open_cents: 1000}
+          - {month_end: "2025-06-30", invoice_id: "I10", vendor_id: "V1", due_date: null, invoice_cents: 500, payment_cents: 0, open_cents: 500}
+          - {month_end: "2025-06-30", invoice_id: "I11", vendor_id: "V1", due_date: "2025-05-01", invoice_cents: 1000, payment_cents: 1250, open_cents: -250}
+    expect:
+      rows:
+        - {invoice_id: "I1", days_past_due: 0, aging_bucket: "CURRENT", open_cents: 1000}
+        - {invoice_id: "I2", days_past_due: 1, aging_bucket: "DAYS_1_30", open_cents: 1000}
+        - {invoice_id: "I3", days_past_due: 30, aging_bucket: "DAYS_1_30", open_cents: 1000}
+        - {invoice_id: "I4", days_past_due: 31, aging_bucket: "DAYS_31_60", open_cents: 1000}
+        - {invoice_id: "I5", days_past_due: 60, aging_bucket: "DAYS_31_60", open_cents: 1000}
+        - {invoice_id: "I6", days_past_due: 61, aging_bucket: "DAYS_61_90", open_cents: 1000}
+        - {invoice_id: "I7", days_past_due: 90, aging_bucket: "DAYS_61_90", open_cents: 1000}
+        - {invoice_id: "I8", days_past_due: 91, aging_bucket: "OVER_90", open_cents: 1000}
+        - {invoice_id: "I9", days_past_due: -1, aging_bucket: "CURRENT", open_cents: 1000}
+        - {invoice_id: "I10", days_past_due: null, aging_bucket: "NO_DUE_DATE", open_cents: 500}
+        - {invoice_id: "I11", days_past_due: 60, aging_bucket: "DAYS_31_60", open_cents: -250}
+
+  - name: ar_aging_report_sums_each_bucket
+    description: "Two invoices in DAYS_1_30 (1000 and 250), an overpaid invoice in DAYS_1_30 (negative 300) and one in OVER_90 (700) at one month end give counts 3 and 1 and amounts 950 and 700, so the credit balance reduces its bucket and is still counted. The four other buckets show zero. A second month end with no invoice shows zero in every bucket."
+    model: rpt_ar_aging
+    given:
+      - input: ref('int_month_ends')
+        rows:
+          - {month_end: "2025-01-31"}
+          - {month_end: "2025-02-28"}
+      - input: ref('fct_ar_open_item')
+        rows:
+          - {month_end: "2025-01-31", invoice_id: "I1", aging_bucket: "DAYS_1_30", open_cents: 1000}
+          - {month_end: "2025-01-31", invoice_id: "I2", aging_bucket: "DAYS_1_30", open_cents: 250}
+          - {month_end: "2025-01-31", invoice_id: "I4", aging_bucket: "DAYS_1_30", open_cents: -300}
+          - {month_end: "2025-01-31", invoice_id: "I3", aging_bucket: "OVER_90", open_cents: 700}
+    expect:
+      rows:
+        - {month_end: "2025-01-31", aging_bucket: "CURRENT", bucket_order: 1, invoice_count: 0, open_cents: 0}
+        - {month_end: "2025-01-31", aging_bucket: "DAYS_1_30", bucket_order: 2, invoice_count: 3, open_cents: 950}
+        - {month_end: "2025-01-31", aging_bucket: "DAYS_31_60", bucket_order: 3, invoice_count: 0, open_cents: 0}
+        - {month_end: "2025-01-31", aging_bucket: "DAYS_61_90", bucket_order: 4, invoice_count: 0, open_cents: 0}
+        - {month_end: "2025-01-31", aging_bucket: "OVER_90", bucket_order: 5, invoice_count: 1, open_cents: 700}
+        - {month_end: "2025-01-31", aging_bucket: "NO_DUE_DATE", bucket_order: 6, invoice_count: 0, open_cents: 0}
+        - {month_end: "2025-02-28", aging_bucket: "CURRENT", bucket_order: 1, invoice_count: 0, open_cents: 0}
+        - {month_end: "2025-02-28", aging_bucket: "DAYS_1_30", bucket_order: 2, invoice_count: 0, open_cents: 0}
+        - {month_end: "2025-02-28", aging_bucket: "DAYS_31_60", bucket_order: 3, invoice_count: 0, open_cents: 0}
+        - {month_end: "2025-02-28", aging_bucket: "DAYS_61_90", bucket_order: 4, invoice_count: 0, open_cents: 0}
+        - {month_end: "2025-02-28", aging_bucket: "OVER_90", bucket_order: 5, invoice_count: 0, open_cents: 0}
+        - {month_end: "2025-02-28", aging_bucket: "NO_DUE_DATE", bucket_order: 6, invoice_count: 0, open_cents: 0}
+
+  - name: ar_aging_report_on_an_empty_fact_has_zero_rows_for_every_bucket
+    description: "With no open invoice at all, one month end still gives one row per bucket, six rows, each with a zero count and a zero amount."
+    model: rpt_ar_aging
+    given:
+      - input: ref('int_month_ends')
+        rows:
+          - {month_end: "2025-01-31"}
+      - input: ref('fct_ar_open_item')
+        rows: []
+    expect:
+      rows:
+        - {month_end: "2025-01-31", aging_bucket: "CURRENT", bucket_order: 1, invoice_count: 0, open_cents: 0}
+        - {month_end: "2025-01-31", aging_bucket: "DAYS_1_30", bucket_order: 2, invoice_count: 0, open_cents: 0}
+        - {month_end: "2025-01-31", aging_bucket: "DAYS_31_60", bucket_order: 3, invoice_count: 0, open_cents: 0}
+        - {month_end: "2025-01-31", aging_bucket: "DAYS_61_90", bucket_order: 4, invoice_count: 0, open_cents: 0}
+        - {month_end: "2025-01-31", aging_bucket: "OVER_90", bucket_order: 5, invoice_count: 0, open_cents: 0}
+        - {month_end: "2025-01-31", aging_bucket: "NO_DUE_DATE", bucket_order: 6, invoice_count: 0, open_cents: 0}
+
+  - name: ap_aging_report_sums_each_bucket
+    description: "Two invoices in DAYS_1_30 (1000 and 250), an overpaid invoice in DAYS_1_30 (negative 300) and one in OVER_90 (700) at one month end give counts 3 and 1 and amounts 950 and 700, so the credit balance reduces its bucket and is still counted. The four other buckets show zero. A second month end with no invoice shows zero in every bucket."
+    model: rpt_ap_aging
+    given:
+      - input: ref('int_month_ends')
+        rows:
+          - {month_end: "2025-01-31"}
+          - {month_end: "2025-02-28"}
+      - input: ref('fct_ap_open_item')
+        rows:
+          - {month_end: "2025-01-31", invoice_id: "I1", aging_bucket: "DAYS_1_30", open_cents: 1000}
+          - {month_end: "2025-01-31", invoice_id: "I2", aging_bucket: "DAYS_1_30", open_cents: 250}
+          - {month_end: "2025-01-31", invoice_id: "I4", aging_bucket: "DAYS_1_30", open_cents: -300}
+          - {month_end: "2025-01-31", invoice_id: "I3", aging_bucket: "OVER_90", open_cents: 700}
+    expect:
+      rows:
+        - {month_end: "2025-01-31", aging_bucket: "CURRENT", bucket_order: 1, invoice_count: 0, open_cents: 0}
+        - {month_end: "2025-01-31", aging_bucket: "DAYS_1_30", bucket_order: 2, invoice_count: 3, open_cents: 950}
+        - {month_end: "2025-01-31", aging_bucket: "DAYS_31_60", bucket_order: 3, invoice_count: 0, open_cents: 0}
+        - {month_end: "2025-01-31", aging_bucket: "DAYS_61_90", bucket_order: 4, invoice_count: 0, open_cents: 0}
+        - {month_end: "2025-01-31", aging_bucket: "OVER_90", bucket_order: 5, invoice_count: 1, open_cents: 700}
+        - {month_end: "2025-01-31", aging_bucket: "NO_DUE_DATE", bucket_order: 6, invoice_count: 0, open_cents: 0}
+        - {month_end: "2025-02-28", aging_bucket: "CURRENT", bucket_order: 1, invoice_count: 0, open_cents: 0}
+        - {month_end: "2025-02-28", aging_bucket: "DAYS_1_30", bucket_order: 2, invoice_count: 0, open_cents: 0}
+        - {month_end: "2025-02-28", aging_bucket: "DAYS_31_60", bucket_order: 3, invoice_count: 0, open_cents: 0}
+        - {month_end: "2025-02-28", aging_bucket: "DAYS_61_90", bucket_order: 4, invoice_count: 0, open_cents: 0}
+        - {month_end: "2025-02-28", aging_bucket: "OVER_90", bucket_order: 5, invoice_count: 0, open_cents: 0}
+        - {month_end: "2025-02-28", aging_bucket: "NO_DUE_DATE", bucket_order: 6, invoice_count: 0, open_cents: 0}
+
+  - name: ap_aging_report_on_an_empty_fact_has_zero_rows_for_every_bucket
+    description: "With no open invoice at all, one month end still gives one row per bucket, six rows, each with a zero count and a zero amount."
+    model: rpt_ap_aging
+    given:
+      - input: ref('int_month_ends')
+        rows:
+          - {month_end: "2025-01-31"}
+      - input: ref('fct_ap_open_item')
+        rows: []
+    expect:
+      rows:
+        - {month_end: "2025-01-31", aging_bucket: "CURRENT", bucket_order: 1, invoice_count: 0, open_cents: 0}
+        - {month_end: "2025-01-31", aging_bucket: "DAYS_1_30", bucket_order: 2, invoice_count: 0, open_cents: 0}
+        - {month_end: "2025-01-31", aging_bucket: "DAYS_31_60", bucket_order: 3, invoice_count: 0, open_cents: 0}
+        - {month_end: "2025-01-31", aging_bucket: "DAYS_61_90", bucket_order: 4, invoice_count: 0, open_cents: 0}
+        - {month_end: "2025-01-31", aging_bucket: "OVER_90", bucket_order: 5, invoice_count: 0, open_cents: 0}
+        - {month_end: "2025-01-31", aging_bucket: "NO_DUE_DATE", bucket_order: 6, invoice_count: 0, open_cents: 0}
