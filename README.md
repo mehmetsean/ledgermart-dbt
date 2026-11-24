@@ -4,7 +4,7 @@ ledgermart-dbt is planned to be a small, runnable dbt project that models a ledg
 
 Not affiliated with dbt Labs. dbt and DuckDB are named only to say what the project runs on.
 
-Status: scaffold only. There are no dbt models yet. The repo holds the project config, the license, the checks and the design documents. The plan is in [docs/spec.md](docs/spec.md), the short design is in [docs/design.md](docs/design.md) and the decisions are in [docs/adr](docs/adr).
+Status: scaffold and raw loader only. There are no dbt models yet. The repo holds the project config, the license, the checks, the design documents and a raw loader (scripts/load_raw.py) that checks synthbiz files against their manifest before loading them to DuckDB. The plan is in [docs/spec.md](docs/spec.md), the short design is in [docs/design.md](docs/design.md) and the decisions are in [docs/adr](docs/adr).
 
 ## Planned layout
 
@@ -18,7 +18,7 @@ flowchart LR
     facts --> rpt
 ```
 
-This diagram shows the planned layers. None of them exist yet.
+This diagram shows the planned layers. Only the raw layer exists, built by scripts/load_raw.py.
 
 ## Check it
 
@@ -34,7 +34,7 @@ Checks run locally before the first pull request: all of the above, in a fresh v
 
 ## Honest limits
 
-- The project is a stub. Nothing described under "planned" is built.
+- The project is mostly a stub. The raw loader is built; the rest is planned.
 - Only DuckDB is planned to be tested. Cloud warehouse profiles are planned as documentation only.
 - Data is planned to be synthetic and from one fictional company. The models are planned to be a teaching and reference design. They are planned not to be a certified chart of accounts, GAAP or IFRS guidance, or a close or compliance tool.
 
