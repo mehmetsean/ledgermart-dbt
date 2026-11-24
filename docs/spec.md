@@ -9,7 +9,7 @@ A reader who wants to see how a ledger is modeled in dbt (chart of accounts, jou
 ## Users
 
 - Senior analytics engineers and BI developers who read the repo for a few minutes.
-- Analytics engineers and BI developers who want to read a small, working reference.
+- Analytics engineers and BI developers who want to read a small reference that is planned to run end to end.
 - Trainers who need a runnable example with known data.
 
 ## Planned scope
@@ -56,7 +56,7 @@ See [docs/design.md](design.md) and [docs/adr](adr). In short: DuckDB for a no-a
 
 ## Complexity
 
-With N journal lines, A accounts, P periods and I open invoices, the planned costs are: staging is a scan, O(N). The entry totals are planned as one hash aggregate, O(N). The trial balance is planned as one aggregate plus a window, and open items at each month end are planned to cost O(I P) with a range join against the date dimension. These are planned costs, not measured ones.
+With N journal lines, A accounts, P periods and I open invoices, the planned costs are: staging is planned to be a scan, O(N). The entry totals are planned as one hash aggregate, O(N). The trial balance is planned as one aggregate plus a window, and open items at each month end are planned to cost O(I P) with a range join against the date dimension. These are planned costs, not measured ones.
 
 ## Benchmark
 

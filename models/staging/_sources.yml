@@ -10,24 +10,24 @@ sources:
         error_after: {count: 7, period: day}
     tables:
       - name: chart_of_accounts
-        description: "Ledger accounts. The role column marks control and cash accounts."
+        description: "Ledger accounts."
       - name: journal_lines
-        description: "One row per journal line. Lines with the same je_id form one entry."
+        description: "One row per journal line."
       - name: vendors
         description: "Vendor master."
       - name: ap_invoices
-        description: "Vendor invoices. Each posts to one journal entry."
+        description: "Vendor invoices."
       - name: ap_payments
-        description: "Payments to vendors. Each posts to one journal entry."
+        description: "Payments to vendors."
       - name: customers
         description: "Customer master."
       - name: ar_invoices
-        description: "Customer invoices. Each posts to one journal entry."
+        description: "Customer invoices."
       - name: ar_receipts
-        description: "Customer receipts. Each posts to one journal entry."
+        description: "Customer receipts."
       - name: bank_transactions
-        description: "Bank statement lines. Each clears one payment or receipt."
+        description: "Bank statement lines."
       - name: reconciling_items
-        description: "Items in the GL cash balance but not yet on the bank statement at a month end."
+        description: "Reconciling items."
       - name: labels
-        description: "One row per injected anomaly."
+        description: "Labels file."

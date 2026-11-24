@@ -2,7 +2,7 @@ version: 2
 
 models:
   - name: stg_chart_of_accounts
-    description: "Staging view of raw.chart_of_accounts. Ledger accounts. The role column marks control and cash accounts. Renamed, cast and trimmed, no joins. Money stays in integer cents. Synthetic data."
+    description: "Staging view of raw.chart_of_accounts. Ledger accounts. Renamed, cast and trimmed, no joins. Money stays in integer cents. Synthetic data."
     columns:
       - name: account_id
         description: "Account number."
@@ -43,7 +43,7 @@ models:
           - not_null
 
   - name: stg_journal_lines
-    description: "Staging view of raw.journal_lines. One row per journal line. Lines with the same je_id form one entry. Renamed, cast and trimmed, no joins. Money stays in integer cents. Synthetic data."
+    description: "Staging view of raw.journal_lines. One row per journal line. Renamed, cast and trimmed, no joins. Money stays in integer cents. Synthetic data."
     columns:
       - name: line_id
         description: "Line id."
@@ -92,13 +92,13 @@ models:
               arguments:
                 values: ["OPENING", "AP_INVOICE", "AP_PAYMENT", "AR_INVOICE", "AR_RECEIPT", "MANUAL"]
       - name: source_id
-        description: "Id of the subledger row that posted here, empty for manual entries."
+        description: "Id of the source row."
       - name: created_by
         description: "Role id of the poster."
         data_tests:
           - not_null
       - name: approved_by
-        description: "Role id of the approver, empty if none."
+        description: "Role id of the approver."
       - name: loaded_at
         description: "Time the raw loader wrote the row. Load time, not a business date."
         data_tests:
@@ -138,7 +138,7 @@ models:
           - not_null
 
   - name: stg_ap_invoices
-    description: "Staging view of raw.ap_invoices. Vendor invoices. Each posts to one journal entry. Renamed, cast and trimmed, no joins. Money stays in integer cents. Synthetic data."
+    description: "Staging view of raw.ap_invoices. Vendor invoices. Renamed, cast and trimmed, no joins. Money stays in integer cents. Synthetic data."
     columns:
       - name: invoice_id
         description: "Invoice id."
@@ -201,7 +201,7 @@ models:
           - not_null
 
   - name: stg_ap_payments
-    description: "Staging view of raw.ap_payments. Payments to vendors. Each posts to one journal entry. Renamed, cast and trimmed, no joins. Money stays in integer cents. Synthetic data."
+    description: "Staging view of raw.ap_payments. Payments to vendors. Renamed, cast and trimmed, no joins. Money stays in integer cents. Synthetic data."
     columns:
       - name: payment_id
         description: "Payment id."
@@ -288,7 +288,7 @@ models:
           - not_null
 
   - name: stg_ar_invoices
-    description: "Staging view of raw.ar_invoices. Customer invoices. Each posts to one journal entry. Renamed, cast and trimmed, no joins. Money stays in integer cents. Synthetic data."
+    description: "Staging view of raw.ar_invoices. Customer invoices. Renamed, cast and trimmed, no joins. Money stays in integer cents. Synthetic data."
     columns:
       - name: invoice_id
         description: "Invoice id."
@@ -341,7 +341,7 @@ models:
           - not_null
 
   - name: stg_ar_receipts
-    description: "Staging view of raw.ar_receipts. Customer receipts. Each posts to one journal entry. Renamed, cast and trimmed, no joins. Money stays in integer cents. Synthetic data."
+    description: "Staging view of raw.ar_receipts. Customer receipts. Renamed, cast and trimmed, no joins. Money stays in integer cents. Synthetic data."
     columns:
       - name: receipt_id
         description: "Receipt id."
@@ -394,7 +394,7 @@ models:
           - not_null
 
   - name: stg_bank_transactions
-    description: "Staging view of raw.bank_transactions. Bank statement lines. Each clears one payment or receipt. Renamed, cast and trimmed, no joins. Money stays in integer cents. Synthetic data."
+    description: "Staging view of raw.bank_transactions. Bank statement lines. Renamed, cast and trimmed, no joins. Money stays in integer cents. Synthetic data."
     columns:
       - name: bank_txn_id
         description: "Bank line id."
@@ -406,7 +406,7 @@ models:
         data_tests:
           - not_null
       - name: amount_cents
-        description: "Signed amount in cents, negative for money out."
+        description: "Signed amount in cents."
         data_tests:
           - not_null
       - name: ref_type
@@ -417,7 +417,7 @@ models:
               arguments:
                 values: ["AP_PAYMENT", "AR_RECEIPT", "OPENING"]
       - name: ref_id
-        description: "Id of the payment or receipt it clears. For OPENING, the journal entry id."
+        description: "Id of the referenced row."
         data_tests:
           - not_null
       - name: loaded_at
@@ -430,7 +430,7 @@ models:
           - not_null
 
   - name: stg_reconciling_items
-    description: "Staging view of raw.reconciling_items. Items in the GL cash balance but not yet on the bank statement at a month end. Renamed, cast and trimmed, no joins. Money stays in integer cents. Synthetic data."
+    description: "Staging view of raw.reconciling_items. Reconciling items. Renamed, cast and trimmed, no joins. Money stays in integer cents. Synthetic data."
     data_tests:
       - unique_combination:
           arguments:
@@ -480,7 +480,7 @@ models:
           - not_null
 
   - name: stg_labels
-    description: "Staging view of raw.labels. One row per injected anomaly. Renamed, cast and trimmed, no joins. Money stays in integer cents. Synthetic data."
+    description: "Staging view of raw.labels. Renamed, cast and trimmed, no joins. Money stays in integer cents. Synthetic data."
     data_tests:
       - unique_combination:
           arguments:
