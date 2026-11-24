@@ -14,3 +14,10 @@ repos:
     hooks:
       - id: ruff
       - id: ruff-format
+  - repo: local
+    hooks:
+      - id: no-dash-characters
+        name: no em or en dash
+        language: pygrep
+        entry: '[\u2013\u2014]'
+        types: [text]

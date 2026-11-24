@@ -6,17 +6,17 @@ Status: the code is a stub. This page describes the planned design.
 A reader who wants to see how a ledger is modeled in dbt has to find a small project that runs without a cloud account and checks accounting rules. This project is planned to be that reference, built on synthetic data.
 
 ## Constraints
-- It runs on a laptop with no account, and CI uses the same code path.
-- Every claim in the docs has a command that checks it.
-- It is small enough to read in about an hour.
+- It is planned to run on a laptop with no account, with CI on the same code path.
+- Every claim in the docs is planned to have a command that checks it.
+- It is planned to be small enough to read in a short session.
 
 ## Planned layers
-1. Raw tables loaded by a small Python script, with a load time and a source hash on every row.
+1. Raw tables loaded by a small Python script, planned to add a load time and a source hash to every row.
 2. Staging views, one per source table, no joins.
 3. Intermediate models for shared logic: signed amounts, entry totals, open items, cash bridge.
 4. Marts: dimensions, facts at journal line grain and account by period grain, and report models.
 
-## Checks
+## Planned checks
 - Generic dbt tests on keys.
 - Singular SQL tests for accounting rules.
 - Unit tests with fixed inputs for edge cases such as aging bucket edges.

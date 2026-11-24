@@ -28,13 +28,13 @@ This diagram shows the planned layers. None of them exist yet.
 
 The script runs ruff, the ruff format check, mypy in strict mode on `src`, sqlfluff, `dbt --version` and pytest. The same commands are in `.github/workflows/ci.yml`.
 
-Checks run locally before the first pull request: all of the above, in a fresh virtual environment, on one machine with one Python version. The CI workflow is configured to run only on a public repo, so CI starts when the repo is public. Only one Python version is run, so no multi-version claim is made.
+Checks run locally before the first pull request: all of the above, in a fresh virtual environment, on one machine with one Python version. The CI workflow runs on a self-hosted runner while the repo is private and on ubuntu-latest once it is public. Only one Python version is run, so no multi-version claim is made.
 
 ## Honest limits
 
 - The project is a stub. Nothing described under "planned" is built.
 - Only DuckDB is planned to be tested. Cloud warehouse profiles are planned as documentation only.
-- Data is synthetic and from one fictional company. The models are a teaching and reference design. They are not a certified chart of accounts, not GAAP or IFRS guidance and not a close or compliance tool.
+- Data is planned to be synthetic and from one fictional company. The models are planned to be a teaching and reference design. They are planned not to be a certified chart of accounts, GAAP or IFRS guidance, or a close or compliance tool.
 
 ## Disclaimer
 

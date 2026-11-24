@@ -10,4 +10,4 @@ Logic such as signed amounts and open items is needed in several reports. Writin
 2. Layers: staging as views, intermediate as ephemeral models or tables, marts as tables.
 
 ## Decision
-Use option 2. Marts never read raw tables directly, and a check of that rule is planned. The cost is more files.
+Use option 2. Marts are planned to never read raw tables directly, and a check is planned. The cost is more files.

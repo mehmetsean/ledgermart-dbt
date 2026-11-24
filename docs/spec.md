@@ -47,24 +47,24 @@ Profiles. DuckDB is the only tested profile. Snowflake and Databricks profiles a
 - No budget, forecasting, consolidation, FX, intercompany, payroll or tax.
 - No anomaly detection product.
 - No real or employer data and no real ERP schema.
-- No claim that the models fit any real ledger. They fit the synthetic tables.
+- No claim that the models fit any real ledger. They are planned to fit the synthetic tables only.
 - No outside code contributions.
 
 ## Design choices
 
-See [docs/design.md](design.md) and [docs/adr](adr). In short: DuckDB for a no-account build, a Python loader for the raw layer, integer cents everywhere and layered models so shared logic is written and tested once.
+See [docs/design.md](design.md) and [docs/adr](adr). In short: DuckDB for a no-account build, a Python loader for the raw layer, integer cents everywhere and layered models so shared logic is planned to be written and tested once.
 
 ## Complexity
 
-With N journal lines, A accounts, P periods and I open invoices: staging is a scan, O(N). The entry totals are one hash aggregate, O(N). The trial balance is one aggregate plus a window, and open items at each month end cost O(I P) with a range join against the date dimension. These are planned costs, not measured ones.
+With N journal lines, A accounts, P periods and I open invoices, the planned costs are: staging is a scan, O(N). The entry totals are one hash aggregate, O(N). The trial balance is one aggregate plus a window, and open items at each month end cost O(I P) with a range join against the date dimension. These are planned costs, not measured ones.
 
 ## Benchmark
 
-Planned: a script that compares the layered build with one self-contained naive query per report, asserts the results are equal row for row, and then reports wall time on generated data at several sizes. The result is planned to be published either way, with the machine and the commands. DuckDB is fast at small sizes, so the layered build may not be faster.
+Planned: a script that compares the layered build with one self-contained naive query per report, asserts the results are equal row for row, and then reports wall time on generated data at several sizes. The result is planned to be published either way, with the machine and the commands. The layered build may not be faster at small sizes. This is planned to be measured, not assumed.
 
 ## Liability
 
-Decision support only. Not legal, tax, accounting or assurance advice. No guarantee of compliance. The models are a teaching and reference design on synthetic data. They are not a certified chart of accounts, not GAAP or IFRS guidance and not a close or compliance tool. Output is called an analysis.
+Decision support only. Not legal, tax, accounting or assurance advice. No guarantee of compliance. The models are planned to be a teaching and reference design on synthetic data. They are planned not to be a certified chart of accounts, GAAP or IFRS guidance, or a close or compliance tool. Output is called an analysis.
 
 ## License
 
@@ -76,4 +76,3 @@ All rights reserved by Mehmet Tuzunkan. See the README. Third-party parts keep t
 - The snapshot history is planned to come from an invented change set.
 - Benchmark numbers are planned to come from generated data on one machine.
 - The semantic layer file is planned to be validated only with the pinned version.
-- Many dbt example repos exist. The differences that a reader can check are planned to be the accounting tests with planted-break tests, unit tests, contracts and a published benchmark.
