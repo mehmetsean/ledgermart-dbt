@@ -577,5 +577,5 @@ def test_db_path_is_directory_fails(tmp_path: Path) -> None:
     source, _ = make(tmp_path)
     folder = tmp_path / "folder"
     folder.mkdir()
-    with pytest.raises(LoaderError, match="could not open database"):
+    with pytest.raises(LoaderError, match=re.escape("could not open database: ")):
         load_raw(source, folder)
