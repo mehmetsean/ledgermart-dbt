@@ -28,6 +28,6 @@ sources:
       - name: bank_transactions
         description: "Bank statement lines."
       - name: reconciling_items
-        description: "Reconciling items."
+        description: "Reconciling items, a table with month_end and ref_id as its key."
       - name: labels
-        description: "Labels file."
+        description: "Labels table, with the columns table, row_id, anomaly_type and details."

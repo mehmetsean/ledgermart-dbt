@@ -28,7 +28,7 @@ models:
               arguments:
                 values: ["DEBIT", "CREDIT"]
       - name: role
-        description: "CASH, AP_CONTROL, AR_CONTROL or empty."
+        description: "Account role: CASH, AP_CONTROL or AR_CONTROL. Null when the account has no role."
         data_tests:
           - accepted_values:
               arguments:

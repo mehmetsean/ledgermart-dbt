@@ -182,6 +182,22 @@ def test_trim_and_empty_to_null(fresh: Path, tmp_path: Path) -> None:
     assert memos == [(None,)]
 
 
+def test_roles_are_codes_or_null(built: dict[str, Path]) -> None:
+    con = duckdb.connect(str(built["db"]), read_only=True)
+    roles = con.execute("SELECT DISTINCT role FROM stg_chart_of_accounts").fetchall()
+    raw = con.execute(
+        "SELECT count(*) FROM raw.chart_of_accounts WHERE role IS NULL"
+    ).fetchone()
+    nulls = con.execute(
+        "SELECT count(*) FROM stg_chart_of_accounts WHERE role IS NULL"
+    ).fetchone()
+    con.close()
+    codes = {"CASH", "AP_CONTROL", "AR_CONTROL"}
+    assert {role for (role,) in roles} == codes | {None}
+    assert raw == nulls
+    assert nulls is not None and nulls[0] > 0
+
+
 BREAKS = [
     (
         "INSERT INTO raw.chart_of_accounts SELECT * FROM raw.chart_of_accounts "

@@ -4,7 +4,7 @@ Status: the raw loader and the staging views are built (see README). The other l
 
 ## Problem
 
-A reader who wants to see how a ledger is modeled in dbt (chart of accounts, journal lines, AR and AP, bank reconciliation, trial balance, statements) with tests that encode accounting rules needs a small, runnable, documented reference. ledgermart-dbt is planned to turn synthetic bookkeeping tables into a finance star schema on DuckDB. One command is planned to build it, run every test and write a static docs site. No cloud account is needed.
+A reader who wants to see how a ledger is modeled in dbt (chart of accounts, journal lines, AR and AP, bank reconciliation, trial balance, statements) with tests that encode accounting rules needs a small, runnable, documented reference. ledgermart-dbt is planned to turn synthetic bookkeeping tables into a finance star schema on DuckDB. One command is planned to build it, run every test and write a static docs site. No cloud account is planned to be needed.
 
 ## Users
 
@@ -52,7 +52,7 @@ Profiles. DuckDB is planned to be the only tested profile. Snowflake and Databri
 
 ## Design choices
 
-See [docs/design.md](design.md) and [docs/adr](adr). In short: DuckDB for a no-account build, a Python loader for the raw layer, integer cents everywhere and layered models so shared logic is planned to be written and tested once.
+See [docs/design.md](design.md) and [docs/adr](adr). In short: DuckDB is used for a no-account build, a Python loader fills the raw layer, money is kept in integer cents and layered models so shared logic is planned to be written and tested once.
 
 ## Complexity
 

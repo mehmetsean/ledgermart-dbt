@@ -2,10 +2,10 @@
 
 The ledgermart-dbt package has one third-party runtime dependency, DuckDB (pinned 2.0.1), used by the raw loader.
 
-The optional dbt extra installs dbt-core and dbt-duckdb. Dev tools (pytest, pytest-cov, hypothesis, ruff, mypy, sqlfluff, pre-commit) are installed for checks. The build tool hatchling 1.33.0 is used to build the package; it is not installed in the check environment, so its license is not listed here. Each of these keeps its own license. Licenses as listed in the installed package metadata (checked with importlib.metadata in the check environment):
+The optional dbt extra installs dbt-core and dbt-duckdb. Dev tools (pytest, pytest-cov, hypothesis, ruff, mypy, sqlfluff, pre-commit) are installed for checks. The build tool hatchling is used to build the package. Each of these keeps its own license. Licenses as listed in the installed package metadata (checked with importlib.metadata in the check environment):
 
-- dbt-core: Apache-2.0
-- dbt-duckdb: Apache-2.0 (the installed metadata says Apache-2 and the Apache Software License classifier)
+- dbt-core 1.12.7: Apache-2.0
+- dbt-duckdb 1.11.1: Apache-2 (as the installed metadata says)
 - duckdb 2.0.1: MIT (runtime dependency)
 - pytest: MIT
 - pytest-cov: MIT
@@ -14,6 +14,7 @@ The optional dbt extra installs dbt-core and dbt-duckdb. Dev tools (pytest, pyte
 - mypy: MIT
 - sqlfluff: MIT
 - pre-commit: MIT
+- hatchling 1.33.0: MIT (build backend; license checked on the hatch project repository with `gh api repos/pypa/hatch/license --jq .license.spdx_id`)
 
 synthbiz, pinned to commit e60de62 (own repo, all rights reserved), is a dev dependency that generates the input data. Check the license: `gh api "repos/mehmetsean/synthbiz/contents/LICENSE?ref=e60de623bba11135dac1794a8e883bcc9b02face" --jq .content | base64 -d | head -1` prints the copyright line.
 
