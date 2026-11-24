@@ -226,8 +226,6 @@ def test_unbalanced_entry_shows_in_entry_totals(fresh: Path, tmp_path: Path) -> 
         "WHERE line_id = 'JL-0000139'",
     )
     assert failed(results) == ["assert_every_entry_balances"]
-    assert results["fct_trial_balance_monthly"] == "skipped"
-    assert results["assert_trial_balance_balances"] == "skipped"
     got = rows(
         fresh,
         "SELECT je_id, difference_cents FROM int_entry_totals "

@@ -1,4 +1,5 @@
 import json
+import shutil
 from pathlib import Path
 
 import duckdb
@@ -9,7 +10,8 @@ from .dbt_helpers import ROOT, copy_project, failed, run_dbt
 ENTRIES = "assert_every_entry_balances"
 BALANCE = "assert_trial_balance_balances"
 ACCOUNTS = "assert_no_line_has_an_unknown_account"
-SINGULAR = [ENTRIES, BALANCE, ACCOUNTS]
+MATCH = "assert_trial_balance_matches_gl_line"
+SINGULAR = [ENTRIES, BALANCE, ACCOUNTS, MATCH]
 FIRST_LINE = "(SELECT min(line_id) FROM raw.journal_lines)"
 
 
@@ -128,26 +130,26 @@ def test_unbalanced_entry_also_unbalances_the_trial_balance(
 def test_trial_balance_test_fails_when_the_model_drops_a_credit(
     built: dict[str, Path], tmp_path: Path
 ) -> None:
+    db = tmp_path / "copy.duckdb"
+    shutil.copyfile(built["db"], db)
     project = copy_project(tmp_path / "project")
     model = project / "models" / "marts" / "fct_trial_balance_monthly.sql"
     text = model.read_text(encoding="utf-8")
     old = "coalesce(activity.credit_cents, 0) as credit_cents"
     assert old in text
     model.write_text(text.replace(old, "0 as credit_cents"), encoding="utf-8")
-    run = run_dbt(
-        "run --select fct_trial_balance_monthly", built["db"], tmp_path, project
-    )
+    run = run_dbt("run --select fct_trial_balance_monthly", db, tmp_path, project)
     assert run["exit"] == "0"
-    results = run_dbt(
-        "test --select test_type:singular", built["db"], tmp_path, project
-    )
+    results = run_dbt("test --select test_type:singular", db, tmp_path, project)
     assert results["exit"] != "0"
-    assert failed(results) == [BALANCE]
+    assert failed(results) == sorted([MATCH, BALANCE])
 
 
 def test_trial_balance_test_fails_when_the_closing_balance_is_off(
     built: dict[str, Path], tmp_path: Path
 ) -> None:
+    db = tmp_path / "copy.duckdb"
+    shutil.copyfile(built["db"], db)
     project = copy_project(tmp_path / "project")
     model = project / "models" / "marts" / "fct_trial_balance_monthly.sql"
     text = model.read_text(encoding="utf-8")
@@ -155,11 +157,52 @@ def test_trial_balance_test_fails_when_the_closing_balance_is_off(
     assert old in text
     new = "cast(closing_net_debit_cents + 1 as bigint) as closing_net_debit_cents"
     model.write_text(text.replace(old, new), encoding="utf-8")
-    run = run_dbt(
-        "run --select fct_trial_balance_monthly", built["db"], tmp_path, project
-    )
+    run = run_dbt("run --select fct_trial_balance_monthly", db, tmp_path, project)
     assert run["exit"] == "0"
-    results = run_dbt(
-        "test --select test_type:singular", built["db"], tmp_path, project
-    )
+    results = run_dbt("test --select test_type:singular", db, tmp_path, project)
     assert failed(results) == [BALANCE]
+
+
+def test_unknown_account_makes_the_table_sums_differ_from_the_journal(
+    fresh: Path, tmp_path: Path
+) -> None:
+    con = duckdb.connect(str(fresh))
+    con.execute(UNKNOWN)
+    con.close()
+    assert run_dbt("run", fresh, tmp_path)["exit"] == "0"
+    sums = "SELECT sum(debit_cents), sum(credit_cents) FROM "
+    assert rows(fresh, sums + "fct_trial_balance_monthly") != rows(
+        fresh, sums + "raw.journal_lines"
+    )
+
+
+def test_unbalanced_entry_skips_the_trial_balance_in_a_build(
+    fresh: Path, tmp_path: Path
+) -> None:
+    con = duckdb.connect(str(fresh))
+    con.execute(UNBALANCE)
+    con.close()
+    results = run_dbt("build", fresh, tmp_path)
+    assert failed(results) == [ENTRIES]
+    assert results["fct_trial_balance_monthly"] == "skipped"
+    assert results[BALANCE] == "skipped"
+
+
+def test_dropped_period_fails_the_match_test_alone(
+    built: dict[str, Path], tmp_path: Path
+) -> None:
+    db = tmp_path / "copy.duckdb"
+    shutil.copyfile(built["db"], db)
+    project = copy_project(tmp_path / "project")
+    model = project / "models" / "marts" / "fct_trial_balance_monthly.sql"
+    text = model.read_text(encoding="utf-8")
+    old = "where is_month_end\n"
+    assert old in text
+    last = "and month_end < (select max(month_end) from {{ ref('dim_date') }})\n"
+    model.write_text(
+        text.replace(old, "where is_month_end\n    " + last), encoding="utf-8"
+    )
+    run = run_dbt("run --select fct_trial_balance_monthly", db, tmp_path, project)
+    assert run["exit"] == "0"
+    results = run_dbt("test --select test_type:singular", db, tmp_path, project)
+    assert failed(results) == [MATCH]
