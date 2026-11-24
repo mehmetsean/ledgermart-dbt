@@ -2,9 +2,9 @@
 
 All data in this repo is synthetic. No data files are stored yet.
 
-Planned: models built on output of synthbiz (https://github.com/mehmetsean/synthbiz, commit b7724587f875731dafbff5011df55d5c5806110c). The license of that data is to be recorded here when it is added.
+Planned: models built on output of synthbiz (https://github.com/mehmetsean/synthbiz, tag v0.2.0, commit e60de623bba11135dac1794a8e883bcc9b02face). The license of that data is to be recorded here when it is added.
 
-Check: `gh api repos/mehmetsean/synthbiz/commits/b7724587f875731dafbff5011df55d5c5806110c -q .sha` prints the pinned hash.
+Check: `gh api repos/mehmetsean/synthbiz/commits/e60de623bba11135dac1794a8e883bcc9b02face -q .sha` prints the pinned hash.
 
 Planned: a small second load of vendor and customer files with an invented change set, labeled as invented, so that snapshots have history to show.
 

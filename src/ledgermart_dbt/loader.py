@@ -29,7 +29,12 @@ def file_sha256(path: Path) -> str:
 def read_json(path: Path) -> dict[str, Any]:
     if not path.is_file():
         raise LoaderError(f"missing file {path.name}")
-    data: dict[str, Any] = json.loads(path.read_text())
+    try:
+        data: Any = json.loads(path.read_text())
+    except json.JSONDecodeError as error:
+        raise LoaderError(f"{path.name} is not valid JSON") from error
+    if not isinstance(data, dict):
+        raise LoaderError(f"{path.name} must hold a JSON object")
     return data
 
 
@@ -48,7 +53,11 @@ def verify_sources(
     source_dir: Path, schema: dict[str, Any], manifest: dict[str, Any]
 ) -> dict[str, str]:
     hashes: dict[str, str] = {}
-    files: dict[str, str] = manifest.get("files", {})
+    if not isinstance(schema.get("tables"), dict):
+        raise LoaderError("schema.json has no tables")
+    if not isinstance(manifest.get("files"), dict):
+        raise LoaderError("manifest.json has no files")
+    files: dict[str, str] = manifest["files"]
     for table, spec in schema["tables"].items():
         check_name(table)
         for column in spec["columns"]:
@@ -94,7 +103,10 @@ def load_raw(
 ) -> dict[str, int]:
     schema = read_json(source_dir / "schema.json")
     manifest = read_json(source_dir / "manifest.json")
-    hashes = verify_sources(source_dir, schema, manifest)
+    try:
+        hashes = verify_sources(source_dir, schema, manifest)
+    except (KeyError, TypeError) as error:
+        raise LoaderError(f"schema.json is missing {error}") from error
     stamp = (loaded_at or datetime.now(UTC)).replace(tzinfo=None)
     counts: dict[str, int] = {}
     db_path.parent.mkdir(parents=True, exist_ok=True)

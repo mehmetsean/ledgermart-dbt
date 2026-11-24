@@ -1,4 +1,6 @@
 import json
+import subprocess
+import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -124,7 +126,7 @@ def test_fractional_cents_fail(tmp_path: Path) -> None:
     manifest = json.loads((source / "manifest.json").read_text())
     manifest["files"]["lines.csv"] = tiny.sha(bad)
     (source / "manifest.json").write_text(json.dumps(manifest))
-    with pytest.raises(LoaderError, match="lines"):
+    with pytest.raises(LoaderError, match="could not load lines"):
         load_raw(source, db)
     assert query(
         db, "select count(*) from information_schema.tables where table_schema = 'raw'"
@@ -184,3 +186,111 @@ def test_main_reports_failure(
     (source / "lines.csv").write_text("tampered\n")
     assert main([str(source), str(db)]) == 1
     assert "load failed: sha256 mismatch for lines.csv" in capsys.readouterr().out
+
+
+def test_invalid_json_fails(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    (source / "schema.json").write_text("{not json")
+    with pytest.raises(LoaderError, match="not valid JSON"):
+        load_raw(source, db)
+
+
+def test_schema_without_tables_fails(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    (source / "schema.json").write_text("{}")
+    with pytest.raises(LoaderError, match="schema.json has no tables"):
+        load_raw(source, db)
+
+
+def set_lines(source: Path, text: str) -> None:
+    (source / "lines.csv").write_text(text)
+    manifest = json.loads((source / "manifest.json").read_text())
+    manifest["files"]["lines.csv"] = tiny.sha(text)
+    (source / "manifest.json").write_text(json.dumps(manifest))
+
+
+HEAD = "line_id,posted,account_id,debit_cents,credit_cents,memo\n"
+
+
+def test_schema_as_list_fails(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    (source / "schema.json").write_text("[]")
+    with pytest.raises(LoaderError, match="must hold a JSON object"):
+        load_raw(source, db)
+
+
+def test_manifest_without_files_fails(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    (source / "manifest.json").write_text("{}")
+    with pytest.raises(LoaderError, match="manifest.json has no files"):
+        load_raw(source, db)
+
+
+def test_failed_reload_keeps_old_rows(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    load_raw(source, db)
+    set_lines(source, HEAD + "L9,2025-01-01,1000,1.5,0,x\n")
+    with pytest.raises(LoaderError):
+        load_raw(source, db)
+    assert query(db, "select sum(debit_cents) from raw.lines") == [(12550,)]
+
+
+def test_negative_integer_is_accepted(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    set_lines(source, HEAD + "L9,2025-01-01,1000,-5,0,x\n")
+    load_raw(source, db)
+    assert query(db, "select debit_cents from raw.lines") == [(-5,)]
+
+
+@pytest.mark.parametrize("bad", ["+5", " 5", "99999999999999999999"])
+def test_bad_integer_fails(tmp_path: Path, bad: str) -> None:
+    source, db = make(tmp_path)
+    set_lines(source, HEAD + f"L9,2025-01-01,1000,{bad},0,x\n")
+    with pytest.raises(LoaderError, match="could not load lines"):
+        load_raw(source, db)
+
+
+def test_invalid_date_fails(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    set_lines(source, HEAD + "L9,2025-13-45,1000,1,0,x\n")
+    with pytest.raises(LoaderError, match="could not load lines"):
+        load_raw(source, db)
+
+
+def test_header_only_file_loads_zero_rows(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    set_lines(source, HEAD)
+    assert load_raw(source, db)["lines"] == 0
+
+
+def test_duplicate_ids_load_as_is(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    row = "L9,2025-01-01,1000,1,0,x\n"
+    set_lines(source, HEAD + row + row)
+    assert load_raw(source, db)["lines"] == 2
+
+
+def test_short_row_fails(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    set_lines(source, HEAD + "L9,2025-01-01\n")
+    with pytest.raises(LoaderError, match="could not load lines"):
+        load_raw(source, db)
+
+
+def test_real_synthbiz_output_loads(tmp_path: Path) -> None:
+    out = tmp_path / "data"
+    run = [sys.executable, "-m", "synthbiz", "generate", "--seed", "7"]
+    run += ["--months", "3", "--size", "small", "--out", str(out)]
+    subprocess.run(run, check=True, capture_output=True)
+    counts = load_raw(out, tmp_path / "real.duckdb")
+    assert len(counts) >= 8
+    assert all(rows > 0 for table, rows in counts.items() if table != "labels")
+
+
+def test_table_without_columns_fails(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    schema = json.loads((source / "schema.json").read_text())
+    del schema["tables"]["lines"]["columns"]
+    (source / "schema.json").write_text(json.dumps(schema))
+    with pytest.raises(LoaderError, match="schema.json is missing"):
+        load_raw(source, db)
