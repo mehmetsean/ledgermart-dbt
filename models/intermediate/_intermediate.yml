@@ -1,0 +1,210 @@
+version: 2
+
+models:
+  - name: int_month_ends
+    description: "One row per calendar month from the first to the last posting date in the journal. Month end dates used by the open item and cash bridge models. Money stays in integer cents. Synthetic data."
+    columns:
+      - name: month_end
+        description: "Last day of the month."
+        data_tests:
+          - unique
+          - not_null
+
+  - name: int_journal_lines_enriched
+    description: "One row per journal line with its account attributes and a signed amount. Lines with an unknown account are kept, with null account columns and a null signed amount. Period end comes from the period label, not from the posting date. Money stays in integer cents. Synthetic data."
+    columns:
+      - name: line_id
+        description: "Line id."
+        data_tests:
+          - unique
+          - not_null
+      - name: je_id
+        description: "Journal entry id."
+        data_tests:
+          - not_null
+      - name: line_no
+        description: "Line number within the entry."
+      - name: posting_date
+        description: "Posting date of the line."
+        data_tests:
+          - not_null
+      - name: period
+        description: "Accounting period label, YYYY-MM. It can differ from the month of the posting date."
+        data_tests:
+          - not_null
+      - name: period_end
+        description: "Last day of the month named by the period label."
+        data_tests:
+          - not_null
+      - name: posting_month_end
+        description: "Last day of the month of the posting date."
+        data_tests:
+          - not_null
+      - name: account_id
+        description: "Account number."
+      - name: account_name
+        description: "Account name. Null when the account is unknown."
+      - name: account_type
+        description: "ASSET, LIABILITY, EQUITY, REVENUE or EXPENSE. Null when the account is unknown."
+      - name: normal_balance
+        description: "DEBIT or CREDIT. Null when the account is unknown."
+      - name: role
+        description: "Account role: CASH, AP_CONTROL or AR_CONTROL. Null when the account has no role."
+      - name: debit_cents
+        description: "Debit amount in cents."
+        data_tests:
+          - not_null
+      - name: credit_cents
+        description: "Credit amount in cents."
+        data_tests:
+          - not_null
+      - name: net_debit_cents
+        description: "Debit minus credit, in cents."
+        data_tests:
+          - not_null
+      - name: signed_amount_cents
+        description: "Amount in cents that is positive when the line moves the account in its normal direction. Debit minus credit for debit-normal accounts, credit minus debit for credit-normal accounts."
+      - name: memo
+        description: "Free text memo."
+      - name: source_type
+        description: "Kind of source document."
+      - name: source_id
+        description: "Id of the source document."
+
+  - name: int_entry_totals
+    description: "One row per journal entry with its debit and credit totals. A balanced entry has a difference of zero. Money stays in integer cents. Synthetic data."
+    columns:
+      - name: je_id
+        description: "Journal entry id."
+        data_tests:
+          - unique
+          - not_null
+      - name: line_count
+        description: "Number of lines in the entry."
+        data_tests:
+          - not_null
+      - name: debit_cents
+        description: "Sum of debits in cents."
+        data_tests:
+          - not_null
+      - name: credit_cents
+        description: "Sum of credits in cents."
+        data_tests:
+          - not_null
+      - name: difference_cents
+        description: "Debits minus credits in cents."
+        data_tests:
+          - not_null
+      - name: first_posting_date
+        description: "Earliest posting date in the entry."
+        data_tests:
+          - not_null
+      - name: last_posting_date
+        description: "Latest posting date in the entry."
+        data_tests:
+          - not_null
+
+  - name: int_ar_open_items
+    description: "AR invoices with a non-zero open amount at each month end. Open amount is the invoice amount minus receipts dated on or before the month end. Dates are compared with posting dates, not period labels. Money stays in integer cents. Synthetic data."
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [month_end, invoice_id]
+    columns:
+      - name: month_end
+        description: "Month end the balance is taken at."
+        data_tests:
+          - not_null
+      - name: invoice_id
+        description: "AR invoice id."
+        data_tests:
+          - not_null
+      - name: customer_id
+        description: "Customer id."
+      - name: invoice_number
+        description: "Invoice number."
+      - name: invoice_date
+        description: "Invoice date."
+        data_tests:
+          - not_null
+      - name: due_date
+        description: "Due date."
+      - name: invoice_cents
+        description: "Invoice amount in cents."
+        data_tests:
+          - not_null
+      - name: receipt_cents
+        description: "Sum of receipts up to the month end, in cents."
+        data_tests:
+          - not_null
+      - name: open_cents
+        description: "Invoice amount minus the settled amount, in cents. Never zero in this model."
+        data_tests:
+          - not_null
+
+  - name: int_ap_open_items
+    description: "AP invoices with a non-zero open amount at each month end. Open amount is the invoice amount minus payments dated on or before the month end. Dates are compared with posting dates, not period labels. Money stays in integer cents. Synthetic data."
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [month_end, invoice_id]
+    columns:
+      - name: month_end
+        description: "Month end the balance is taken at."
+        data_tests:
+          - not_null
+      - name: invoice_id
+        description: "AP invoice id."
+        data_tests:
+          - not_null
+      - name: vendor_id
+        description: "Vendor id."
+      - name: invoice_number
+        description: "Invoice number."
+      - name: invoice_date
+        description: "Invoice date."
+        data_tests:
+          - not_null
+      - name: due_date
+        description: "Due date."
+      - name: invoice_cents
+        description: "Invoice amount in cents."
+        data_tests:
+          - not_null
+      - name: payment_cents
+        description: "Sum of payments up to the month end, in cents."
+        data_tests:
+          - not_null
+      - name: open_cents
+        description: "Invoice amount minus the settled amount, in cents. Never zero in this model."
+        data_tests:
+          - not_null
+
+  - name: int_cash_bank_bridge
+    description: "One row per month end comparing GL cash with the bank balance plus reconciling items. A difference of zero means the bank side ties to the ledger. Money stays in integer cents. Synthetic data."
+    columns:
+      - name: month_end
+        description: "Month end."
+        data_tests:
+          - unique
+          - not_null
+      - name: gl_cash_cents
+        description: "GL balance of cash accounts at the month end, by posting date, in cents."
+        data_tests:
+          - not_null
+      - name: bank_balance_cents
+        description: "Sum of bank transactions dated on or before the month end, in cents."
+        data_tests:
+          - not_null
+      - name: reconciling_item_count
+        description: "Number of reconciling items listed for the month end."
+        data_tests:
+          - not_null
+      - name: reconciling_cents
+        description: "Sum of reconciling items for the month end, in cents."
+        data_tests:
+          - not_null
+      - name: difference_cents
+        description: "GL cash minus bank balance minus reconciling items, in cents."
+        data_tests:
+          - not_null
