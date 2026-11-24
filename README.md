@@ -34,7 +34,7 @@ Checks run locally before the first pull request: all of the above, in a fresh v
 
 ## Honest limits
 
-- The project is a stub. Nothing described under "planned" is built.
+- The project is mostly a stub. The raw loader is built; the rest is planned.
 - Only DuckDB is planned to be tested. Cloud warehouse profiles are planned as documentation only.
 - Data is planned to be synthetic and from one fictional company. The models are planned to be a teaching and reference design. They are planned not to be a certified chart of accounts, GAAP or IFRS guidance, or a close or compliance tool.
 

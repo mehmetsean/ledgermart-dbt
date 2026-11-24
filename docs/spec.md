@@ -1,6 +1,6 @@
 # ledgermart-dbt spec (v0.1)
 
-Status: the code is a stub. This spec describes planned behavior. Nothing below is built unless the README says so.
+Status: the code is a stub except the raw loader (see README). This spec describes planned behavior. Nothing below is built unless the README says so.
 
 ## Problem
 

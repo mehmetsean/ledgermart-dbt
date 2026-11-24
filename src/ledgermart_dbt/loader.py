@@ -71,7 +71,7 @@ def verify_sources(
     source_dir: Path, schema: dict[str, Any], manifest: dict[str, Any]
 ) -> dict[str, str]:
     hashes: dict[str, str] = {}
-    if not isinstance(schema.get("tables"), dict):
+    if not isinstance(schema.get("tables"), dict) or not schema["tables"]:
         raise LoaderError("schema.json has no tables")
     if not isinstance(manifest.get("files"), dict):
         raise LoaderError("manifest.json has no files")
@@ -92,7 +92,7 @@ def verify_sources(
             raise LoaderError(f"duplicate column name in {table}")
         for column in spec["columns"]:
             check_name(column["name"])
-            if column["type"] not in SQL_TYPES:
+            if not isinstance(column["type"], str) or column["type"] not in SQL_TYPES:
                 raise LoaderError(f"unsupported type {column['type']} in {table}")
         name = f"{table}.csv"
         path = source_dir / name
@@ -142,7 +142,10 @@ def load_raw(
     stamp = moment
     counts: dict[str, int] = {}
     db_path.parent.mkdir(parents=True, exist_ok=True)
-    con = duckdb.connect(str(db_path))
+    try:
+        con = duckdb.connect(str(db_path))
+    except duckdb.Error as error:
+        raise LoaderError(f"could not open database: {error}") from error
     try:
         con.execute("BEGIN")
         con.execute("CREATE SCHEMA IF NOT EXISTS raw")

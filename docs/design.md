@@ -1,6 +1,6 @@
 # Design
 
-Status: the code is a stub. This page describes the planned design.
+Status: the code is a stub except the raw loader (see README). This page describes the planned design.
 
 ## Problem
 A reader who wants to see how a ledger is modeled in dbt has to find a small project that runs without a cloud account and checks accounting rules. This project is planned to be that reference, built on synthetic data.

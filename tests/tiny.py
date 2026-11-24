@@ -42,7 +42,7 @@ CREDIT_TOTAL = 12550
 
 
 def sha(text: str) -> str:
-    return hashlib.sha256(text.encode()).hexdigest()
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def sha_bytes(data: bytes) -> str:
