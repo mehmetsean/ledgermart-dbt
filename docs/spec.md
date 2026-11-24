@@ -1,6 +1,6 @@
 # ledgermart-dbt spec (v0.1)
 
-Status: the code is a stub except the raw loader (see README). This spec describes planned behavior. Nothing below is built unless the README says so.
+Status: the raw loader and the staging views are built (see README). The other layers are planned. This spec describes planned behavior. Nothing below is built unless the README says so.
 
 ## Problem
 
@@ -20,7 +20,7 @@ Planned input. Synthetic CSV tables for a chart of accounts, journal lines, vend
 
 Planned layers.
 
-1. Staging views, one per source table, no joins. Money is planned to stay in integer cents.
+1. Staging views, one per source table, no joins. Money stays in integer cents. Built, see models/staging.
 2. Intermediate models: journal lines with account attributes and signed amounts, entry totals, open AR and AP items, and a cash to bank bridge per month end.
 3. Marts in a finance star schema.
    - Dimensions: date, account, vendor, customer. The vendor dimension is planned to come from a snapshot.

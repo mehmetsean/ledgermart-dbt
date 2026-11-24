@@ -1,6 +1,6 @@
 # Design
 
-Status: the code is a stub except the raw loader (see README). This page describes the planned design.
+Status: the raw loader and the staging views are built (see README). The other layers are planned. This page describes the planned design.
 
 ## Problem
 A reader who wants to see how a ledger is modeled in dbt has to find a small project that runs without a cloud account and checks accounting rules. This project is planned to be that reference, built on synthetic data.
@@ -12,7 +12,7 @@ A reader who wants to see how a ledger is modeled in dbt has to find a small pro
 
 ## Planned layers
 1. Raw tables loaded by a small Python script (scripts/load_raw.py), which adds a load time and a source hash to every row.
-2. Staging views, one per source table, no joins.
+2. Staging views, one per source table, no joins. Built: rename, cast and trim, money stays in integer cents, descriptions and generic tests on every model.
 3. Intermediate models for shared logic: signed amounts, entry totals, open items, cash bridge.
 4. Marts: dimensions, facts at journal line grain and account by period grain, and report models.
 
