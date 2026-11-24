@@ -176,7 +176,7 @@ def test_unknown_account_makes_the_table_sums_differ_from_the_journal(
     )
 
 
-def test_unbalanced_entry_skips_the_trial_balance_in_a_build(
+def test_failed_entry_test_skips_the_models_built_on_the_ledger_fact(
     fresh: Path, tmp_path: Path
 ) -> None:
     con = duckdb.connect(str(fresh))
