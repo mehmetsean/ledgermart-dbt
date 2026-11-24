@@ -115,7 +115,9 @@ def test_header_mismatch_fails(tmp_path: Path) -> None:
     manifest = json.loads((source / "manifest.json").read_text())
     manifest["files"]["accounts.csv"] = tiny.sha(bad)
     (source / "manifest.json").write_text(json.dumps(manifest))
-    with pytest.raises(LoaderError, match="header of accounts.csv"):
+    with pytest.raises(
+        LoaderError, match="header of accounts.csv does not match schema.json"
+    ):
         load_raw(source, db)
 
 
@@ -126,7 +128,13 @@ def test_fractional_cents_fail(tmp_path: Path) -> None:
     manifest = json.loads((source / "manifest.json").read_text())
     manifest["files"]["lines.csv"] = tiny.sha(bad)
     (source / "manifest.json").write_text(json.dumps(manifest))
-    with pytest.raises(LoaderError, match="could not load lines"):
+    with pytest.raises(
+        LoaderError,
+        match=(
+            "could not load lines: Invalid Input Error: "
+            "not an integer in lines.debit_cents"
+        ),
+    ):
         load_raw(source, db)
     assert query(
         db, "select count(*) from information_schema.tables where table_schema = 'raw'"
@@ -138,7 +146,7 @@ def test_bad_identifier_in_schema_fails(tmp_path: Path) -> None:
     schema = json.loads((source / "schema.json").read_text())
     schema["tables"]["lines; drop table x"] = schema["tables"].pop("lines")
     (source / "schema.json").write_text(json.dumps(schema))
-    with pytest.raises(LoaderError, match="bad name in schema"):
+    with pytest.raises(LoaderError, match="bad name in schema: 'lines; drop table x'"):
         load_raw(source, db)
 
 
@@ -154,7 +162,7 @@ def test_unknown_type_fails(tmp_path: Path) -> None:
 def test_empty_integer_cell_is_null(tmp_path: Path) -> None:
     source, db = make(tmp_path)
     text = tiny.LINES.replace("L3,2025-01-31,6000,2500", "L3,2025-01-31,6000,")
-    (source / "lines.csv").write_text(text)
+    (source / "lines.csv").write_text(text, encoding="utf-8")
     manifest = json.loads((source / "manifest.json").read_text())
     manifest["files"]["lines.csv"] = tiny.sha(text)
     (source / "manifest.json").write_text(json.dumps(manifest))
@@ -191,7 +199,7 @@ def test_main_reports_failure(
 def test_invalid_json_fails(tmp_path: Path) -> None:
     source, db = make(tmp_path)
     (source / "schema.json").write_text("{not json")
-    with pytest.raises(LoaderError, match="not valid JSON"):
+    with pytest.raises(LoaderError, match="schema.json is not valid JSON"):
         load_raw(source, db)
 
 
@@ -203,7 +211,7 @@ def test_schema_without_tables_fails(tmp_path: Path) -> None:
 
 
 def set_lines(source: Path, text: str) -> None:
-    (source / "lines.csv").write_text(text)
+    (source / "lines.csv").write_text(text, encoding="utf-8")
     manifest = json.loads((source / "manifest.json").read_text())
     manifest["files"]["lines.csv"] = tiny.sha(text)
     (source / "manifest.json").write_text(json.dumps(manifest))
@@ -215,7 +223,7 @@ HEAD = "line_id,posted,account_id,debit_cents,credit_cents,memo\n"
 def test_schema_as_list_fails(tmp_path: Path) -> None:
     source, db = make(tmp_path)
     (source / "schema.json").write_text("[]")
-    with pytest.raises(LoaderError, match="must hold a JSON object"):
+    with pytest.raises(LoaderError, match="schema.json must hold a JSON object"):
         load_raw(source, db)
 
 
@@ -253,14 +261,23 @@ def test_bad_integer_fails(tmp_path: Path, bad: str) -> None:
 def test_overflow_integer_fails(tmp_path: Path) -> None:
     source, db = make(tmp_path)
     set_lines(source, HEAD + "L9,2025-01-01,1000,99999999999999999999,0,x\n")
-    with pytest.raises(LoaderError, match="to INT64"):
+    with pytest.raises(
+        LoaderError,
+        match=(
+            "could not load lines: Conversion Error: "
+            "Could not convert string '99999999999999999999' to INT64"
+        ),
+    ):
         load_raw(source, db)
 
 
 def test_invalid_date_fails(tmp_path: Path) -> None:
     source, db = make(tmp_path)
     set_lines(source, HEAD + "L9,2025-13-45,1000,1,0,x\n")
-    with pytest.raises(LoaderError, match="date field value out of range"):
+    with pytest.raises(
+        LoaderError,
+        match="could not load lines: Conversion Error: date field value out of range",
+    ):
         load_raw(source, db)
 
 
@@ -280,7 +297,9 @@ def test_duplicate_ids_load_as_is(tmp_path: Path) -> None:
 def test_short_row_fails(tmp_path: Path) -> None:
     source, db = make(tmp_path)
     set_lines(source, HEAD + "L9,2025-01-01\n")
-    with pytest.raises(LoaderError, match="could not load lines: Binder Error"):
+    with pytest.raises(
+        LoaderError, match="row 2 of lines.csv has 2 fields, expected 6"
+    ):
         load_raw(source, db)
 
 
@@ -372,7 +391,9 @@ def test_non_utf8_csv_header_fails(tmp_path: Path) -> None:
 def test_bom_header_fails(tmp_path: Path) -> None:
     source, db = make(tmp_path)
     set_lines(source, "\ufeff" + HEAD)
-    with pytest.raises(LoaderError, match="header of lines.csv does not match"):
+    with pytest.raises(
+        LoaderError, match="header of lines.csv does not match schema.json"
+    ):
         load_raw(source, db)
 
 
@@ -382,4 +403,65 @@ def test_column_without_name_fails(tmp_path: Path) -> None:
     del schema["tables"]["lines"]["columns"][1]["name"]
     (source / "schema.json").write_text(json.dumps(schema))
     with pytest.raises(LoaderError, match="schema.json is missing 'name'"):
+        load_raw(source, db)
+
+
+def test_long_row_fails(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    set_lines(source, HEAD + "L9,2025-01-01,1000,1,0,x,extra\n")
+    with pytest.raises(
+        LoaderError, match="row 2 of lines.csv has 7 fields, expected 6"
+    ):
+        load_raw(source, db)
+
+
+def test_missing_manifest_fails(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    (source / "manifest.json").unlink()
+    with pytest.raises(LoaderError, match="missing file manifest.json"):
+        load_raw(source, db)
+
+
+def test_uppercase_column_name_fails(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    schema = json.loads((source / "schema.json").read_text())
+    schema["tables"]["lines"]["columns"][1]["name"] = "Posted"
+    (source / "schema.json").write_text(json.dumps(schema))
+    with pytest.raises(LoaderError, match="bad name in schema: 'Posted'"):
+        load_raw(source, db)
+
+
+def test_zero_byte_csv_fails(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    set_lines(source, "")
+    with pytest.raises(
+        LoaderError, match="header of lines.csv does not match schema.json"
+    ):
+        load_raw(source, db)
+
+
+def test_tables_as_list_fails(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    (source / "schema.json").write_text('{"tables": []}')
+    with pytest.raises(LoaderError, match="schema.json has no tables"):
+        load_raw(source, db)
+
+
+def test_columns_as_strings_fail(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    schema = json.loads((source / "schema.json").read_text())
+    schema["tables"]["lines"]["columns"] = ["x"]
+    (source / "schema.json").write_text(json.dumps(schema))
+    with pytest.raises(LoaderError, match="schema.json is missing"):
+        load_raw(source, db)
+
+
+def test_non_utf8_data_row_fails(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    data = HEAD.encode() + b"L9,2025-01-01,1000,1,0,\xff\n"
+    (source / "lines.csv").write_bytes(data)
+    manifest = json.loads((source / "manifest.json").read_text())
+    manifest["files"]["lines.csv"] = tiny.sha_bytes(data)
+    (source / "manifest.json").write_text(json.dumps(manifest))
+    with pytest.raises(LoaderError, match="lines.csv is not valid UTF-8"):
         load_raw(source, db)

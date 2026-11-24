@@ -51,9 +51,9 @@ def sha_bytes(data: bytes) -> str:
 
 def write_tiny(folder: Path, lines: str = LINES) -> None:
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "accounts.csv").write_text(ACCOUNTS)
-    (folder / "lines.csv").write_text(lines)
-    (folder / "schema.json").write_text(json.dumps(SCHEMA))
+    (folder / "accounts.csv").write_text(ACCOUNTS, encoding="utf-8")
+    (folder / "lines.csv").write_text(lines, encoding="utf-8")
+    (folder / "schema.json").write_text(json.dumps(SCHEMA), encoding="utf-8")
     files = {"accounts.csv": sha(ACCOUNTS), "lines.csv": sha(LINES)}
     manifest = {"synthbiz_version": "test", "files": files}
-    (folder / "manifest.json").write_text(json.dumps(manifest))
+    (folder / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")

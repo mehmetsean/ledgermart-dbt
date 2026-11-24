@@ -44,6 +44,14 @@ def check_name(name: str) -> str:
     return name
 
 
+def read_rows(path: Path) -> list[int]:
+    try:
+        with path.open(newline="", encoding="utf-8") as handle:
+            return [len(row) for row in csv.reader(handle)]
+    except UnicodeDecodeError as error:
+        raise LoaderError(f"{path.name} is not valid UTF-8") from error
+
+
 def read_header(path: Path) -> list[str]:
     try:
         with path.open(newline="", encoding="utf-8") as handle:
@@ -86,6 +94,12 @@ def verify_sources(
         expected = [column["name"] for column in spec["columns"]]
         if read_header(path) != expected:
             raise LoaderError(f"header of {name} does not match schema.json")
+        for number, width in enumerate(read_rows(path), start=1):
+            if width != len(expected):
+                want = len(expected)
+                raise LoaderError(
+                    f"row {number} of {name} has {width} fields, expected {want}"
+                )
         hashes[table] = actual
     return hashes
 
