@@ -1,6 +1,6 @@
 # ledgermart-dbt
 
-ledgermart-dbt is planned to be a small, runnable dbt project that models a ledger as a finance star schema on DuckDB. The input is synthetic bookkeeping data. The planned output is a trial balance, an income statement, a balance sheet and AR and AP aging, with tests that encode accounting rules (every journal entry balances, assets equal liabilities plus equity, control accounts tie to open items). One command is planned to build the models, run every test and write a static docs site. No cloud account is needed.
+ledgermart-dbt is planned to be a small, runnable dbt project that models a ledger as a finance star schema on DuckDB. The planned input is synthetic bookkeeping data. The planned output is a trial balance, an income statement, a balance sheet and AR and AP aging, with tests that encode accounting rules (every journal entry balances, assets equal liabilities plus equity, control accounts tie to open items). One command is planned to build the models, run every test and write a static docs site. No cloud account is planned to be needed.
 
 Not affiliated with dbt Labs. dbt and DuckDB are named only to say what the project runs on.
 
@@ -26,9 +26,11 @@ This diagram shows the planned layers. None of them exist yet.
 2. `uv pip install --python .venv/bin/python -e ".[dev,dbt]"`
 3. `. .venv/bin/activate && scripts/check_all.sh`
 
+Optional: set `LEDGERMART_LICENSE_TEMPLATE` to the path of the license template file to run the template comparison test. CI does not set it, so that test runs only locally and is skipped otherwise.
+
 The script runs ruff, the ruff format check, mypy in strict mode on `src`, sqlfluff, `dbt --version` and pytest. The same commands are in `.github/workflows/ci.yml`.
 
-Checks run locally before the first pull request: all of the above, in a fresh virtual environment, on one machine with one Python version. The CI workflow runs on a self-hosted runner while the repo is private and on ubuntu-latest once it is public. Only one Python version is run, so no multi-version claim is made.
+Checks run locally before the first pull request: all of the above, in a fresh virtual environment, on one machine with one Python version. The CI workflow runs the same commands as the local check. Only one Python version is run, so no multi-version claim is made.
 
 ## Honest limits
 

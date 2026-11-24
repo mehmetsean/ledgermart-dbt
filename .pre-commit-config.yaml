@@ -19,5 +19,5 @@ repos:
       - id: no-dash-characters
         name: no em or en dash
         language: pygrep
-        entry: '[\u2013\u2014]'
+        entry: '\xe2\x80[\x93\x94]'
         types: [text]

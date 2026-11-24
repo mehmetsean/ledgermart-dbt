@@ -14,13 +14,13 @@ A reader who wants to see how a ledger is modeled in dbt (chart of accounts, jou
 
 ## Planned scope
 
-Stack: dbt-core, dbt-duckdb, sqlfluff, pre-commit, pytest and a pinned release of synthbiz. Python 3.11 or newer.
+Stack: dbt-core, dbt-duckdb, sqlfluff, pre-commit, pytest and a pinned release of synthbiz. Python 3.11 or newer is planned, and tests are planned to run only on the local Python version.
 
-Data in. Synthetic CSV tables for a chart of accounts, journal lines, vendors, customers, AP invoices and payments, AR invoices and receipts, bank transactions and reconciling items, plus a labels file of planted anomalies. A loader script is planned to write them to a raw schema with load time and source hash columns. The labels file is planned to be used only by tests that prove the data quality checks see planted problems. It is planned never to feed a mart.
+Planned input. Synthetic CSV tables for a chart of accounts, journal lines, vendors, customers, AP invoices and payments, AR invoices and receipts, bank transactions and reconciling items, plus a labels file of planted anomalies. A loader script is planned to write them to a raw schema with load time and source hash columns. The labels file is planned to be used only by tests that prove the data quality checks see planted problems. It is planned never to feed a mart.
 
-Layers.
+Planned layers.
 
-1. Staging views, one per source table, no joins. Money stays in integer cents.
+1. Staging views, one per source table, no joins. Money is planned to stay in integer cents.
 2. Intermediate models: journal lines with account attributes and signed amounts, entry totals, open AR and AP items, and a cash to bank bridge per month end.
 3. Marts in a finance star schema.
    - Dimensions: date, account, vendor, customer. The vendor dimension is planned to come from a snapshot.
@@ -28,7 +28,7 @@ Layers.
    - Reports: monthly income statement, monthly balance sheet, AR aging, AP aging.
 4. A semantic layer file with a few metrics (revenue, operating expense, net income, open AR, open AP, ending cash), pinned to one dbt version and validated with the command that matches that version.
 
-Tests.
+Planned tests.
 
 - Generic tests on keys: unique, not null, relationships, accepted values.
 - Singular tests for accounting rules: every journal entry balances; trial balance debits equal credits per period; assets equal liabilities plus equity plus cumulative net income at each month end; AR and AP control accounts equal their open items; GL cash equals bank plus reconciling items at each month end; no journal line points to an unknown account.
@@ -37,9 +37,9 @@ Tests.
 - Python tests that plant a break in a copy of the data (unbalanced entry, missing account, dropped receipt) and assert the matching test fails.
 - Property-based tests over random seeds and month counts.
 
-Docs. A static dbt docs site with descriptions on every model and column, and a Mermaid lineage diagram in the README.
+Planned docs. A static dbt docs site with descriptions on every model and column, and a Mermaid lineage diagram in the README.
 
-Profiles. DuckDB is the only tested profile. Snowflake and Databricks profiles are planned as documentation only, with environment variables and no credentials in the repo.
+Profiles. DuckDB is planned to be the only tested profile. Snowflake and Databricks profiles are planned as documentation only, with environment variables and no credentials in the repo.
 
 ## Non-goals
 
