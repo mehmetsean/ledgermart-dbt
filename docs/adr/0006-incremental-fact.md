@@ -1,0 +1,24 @@
+# 0006 Incremental general ledger line
+
+Status: accepted
+
+## Problem
+The general ledger line is the largest table. Rebuilding it on every run costs more as the journal grows. Late postings into the previous period are normal at a close, so a load that only appends the newest period would miss them.
+
+## Options
+1. Full refresh only. Simple and always right, but every run reads every line.
+2. Incremental with append only. Reads only new periods, but misses a late line in an older period.
+3. Incremental by period with a lookback of one period and `delete+insert` on `line_id`. Reloads the latest period in the table and the one before it.
+
+## Decision
+Use option 3. The filter keeps lines with a period at or after one month before the latest period in the table. Rows with the same `line_id` are deleted and inserted again, so a changed line in the window is corrected. `on_schema_change` is `fail`, so a column change needs a full refresh on purpose. A full refresh is the reference result.
+
+- A line that changes or arrives more than one period late is not picked up until a full refresh.
+- A line deleted in the source stays in the table until a full refresh.
+- A run after a gap of several periods loads the periods from one before the latest on, so nothing after the latest period is missed.
+
+## Consequences
+- An incremental run reads the lines of two periods plus the new ones, not the whole journal.
+- tests/test_fct_gl_line.py compares the incremental result with a full refresh after a new period and after a late line. A copy of the model without the lookback is checked to differ, so the test can see the failure.
+- Three dbt unit tests fix the filter, including the year end. They set `is_incremental` and the existing table by hand.
+- The benchmark that compares incremental time with full refresh time is planned for a later change.

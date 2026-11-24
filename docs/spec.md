@@ -1,6 +1,6 @@
 # ledgermart-dbt spec (v0.1)
 
-Status: the raw loader, the staging views, the intermediate models and the four dimensions are built (see README). The facts, the reports and the rest are planned. This spec describes planned behavior. Nothing below is built unless the README says so.
+Status: the raw loader, the staging views, the intermediate models the four dimensions and the general ledger line fact are built (see README). The other facts, the reports and the rest are planned. This spec describes planned behavior. Nothing below is built unless the README says so.
 
 ## Problem
 
@@ -24,7 +24,8 @@ Layers.
 2. Intermediate models, built, see models/intermediate: journal lines with account attributes and signed amounts, entry totals, a month end list, open AR and AP items, and a cash to bank bridge per month end.
 3. Marts in a finance star schema.
    - Dimensions, built, see models/marts: `dim_date`, `dim_account`, `dim_customer` and `dim_vendor`, each a table with an enforced contract. `dim_vendor` reads staging for now. A snapshot for vendor history is planned for a later change.
-   - Facts, planned: general ledger line (incremental by period), monthly trial balance, open AR items, open AP items, cash bridge.
+   - Facts, built, see models/marts: `fct_gl_line`, one row per journal line, incremental by period with a lookback of one period and an enforced contract (ADR 0006).
+   - Facts, planned: monthly trial balance, open AR items, open AP items, cash bridge.
    - Reports, planned: monthly income statement, monthly balance sheet, AR aging, AP aging.
 4. A semantic layer file with a few metrics (revenue, operating expense, net income, open AR, open AP, ending cash), pinned to one dbt version and validated with the command that matches that version.
 
@@ -32,9 +33,9 @@ Planned tests.
 
 - Generic tests on keys: unique, not null, relationships, accepted values. Built for the staging models (see models/staging/_staging.yml) and for the dimensions (models/marts/_marts.yml). The dimensions also have relationships tests from the intermediate models to `dim_date` and `dim_account`.
 - Singular tests for accounting rules: every journal entry balances; trial balance debits equal credits per period; assets equal liabilities plus equity plus cumulative net income at each month end; AR and AP control accounts equal their open items; GL cash equals bank plus reconciling items at each month end; no journal line points to an unknown account.
-- Unit tests with fixed inputs: sign handling for credit-normal accounts, period assignment in a close window and zero-amount lines, open items to date, overpayments and the cash bridge are built for the intermediate models (models/intermediate/_unit_tests.yml). A leap February, a close-window line, the year end and a quarter boundary are built for `dim_date` (models/marts/_unit_tests.yml). Aging bucket edges are planned.
-- Contracts are built on the four dimensions. Still planned: contracts on the facts and reports, a model version demonstration, source freshness on the raw schema (built, see models/staging/_sources.yml), and snapshots with a seeded and clearly invented second load.
-- Python tests that plant a break in a copy of the data and assert the matching test fails. Built for staging: duplicate key, orphan key, bad value, null, duplicate composite key (tests/test_staging.py). Built for the intermediate models (tests/test_intermediate.py): dropped receipt, shifted bank amount, unbalanced entry, each checked in the matching model. Built for the dimensions (tests/test_marts.py): a duplicate account, a duplicate customer, a null vendor name, a bad account type and an orphan account on a journal line, each checked against the matching test, plus a broken contract and a broken month end flag. Planned: the same breaks checked against the singular accounting tests.
+- Unit tests with fixed inputs: sign handling for credit-normal accounts, period assignment in a close window and zero-amount lines, open items to date, overpayments and the cash bridge are built for the intermediate models (models/intermediate/_unit_tests.yml). A leap February, a close-window line, the year end and a quarter boundary are built for `dim_date`, and the full refresh, the lookback and the year end lookback are built for `fct_gl_line` (models/marts/_unit_tests.yml). Aging bucket edges are planned.
+- Contracts are built on the four dimensions and on `fct_gl_line`. Still planned: contracts on the other facts and reports, a model version demonstration, source freshness on the raw schema (built, see models/staging/_sources.yml), and snapshots with a seeded and clearly invented second load.
+- Python tests that plant a break in a copy of the data and assert the matching test fails. Built for staging: duplicate key, orphan key, bad value, null, duplicate composite key (tests/test_staging.py). Built for the intermediate models (tests/test_intermediate.py): dropped receipt, shifted bank amount, unbalanced entry, each checked in the matching model. Built for the dimensions (tests/test_marts.py): a duplicate account, a duplicate customer, a null vendor name, a bad account type and an orphan account on a journal line, each checked against the matching test, plus a broken contract and a broken month end flag. Built for `fct_gl_line` (tests/test_fct_gl_line.py): the incremental result equals a full refresh after a new period and after a late line, and a model without the lookback misses the late line. Planned: the same breaks checked against the singular accounting tests.
 - Property-based tests over random seeds and month counts.
 
 Planned docs. A static dbt docs site with descriptions on every model and column, and a Mermaid lineage diagram in the README.

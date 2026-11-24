@@ -4,7 +4,7 @@ ledgermart-dbt is planned to be a small, runnable dbt project that models a ledg
 
 Not affiliated with dbt Labs. dbt and DuckDB are named only to say what the project runs on.
 
-Status: scaffold, raw loader, staging models, intermediate models and dimensions. The repo holds the project config, the license, the checks, the design documents, a raw loader (scripts/load_raw.py) that checks synthbiz files against their manifest before loading them to DuckDB, and a dbt project with one staging view per raw table (models/staging), and intermediate tables (models/intermediate) for signed journal lines, entry totals, open AR and AP items and a cash to bank bridge, and dimension tables (models/marts) for dates, accounts, customers and vendors. Facts and reports are planned. The plan is in [docs/spec.md](docs/spec.md), the short design is in [docs/design.md](docs/design.md) and the decisions are in [docs/adr](docs/adr).
+Status: scaffold, raw loader, staging models, intermediate models, dimensions and the general ledger line fact. The repo holds the project config, the license, the checks, the design documents, a raw loader (scripts/load_raw.py) that checks synthbiz files against their manifest before loading them to DuckDB, and a dbt project with one staging view per raw table (models/staging), and intermediate tables (models/intermediate) for signed journal lines, entry totals, open AR and AP items and a cash to bank bridge, and dimension tables (models/marts) for dates, accounts, customers and vendors, and the fact `fct_gl_line` (models/marts). The other facts and the reports are planned. The plan is in [docs/spec.md](docs/spec.md), the short design is in [docs/design.md](docs/design.md) and the decisions are in [docs/adr](docs/adr).
 
 ## Planned layout
 
@@ -18,11 +18,13 @@ flowchart LR
     facts --> rpt
 ```
 
-This diagram shows the planned layers. The raw layer (scripts/load_raw.py), the staging views (models/staging) and the intermediate tables (models/intermediate) and the dimensions (models/marts) exist. Staging renames, casts and trims, has no joins and keeps money in integer cents. Every staging model and column has a description. Key and code columns have generic tests (unique, not_null, relationships, accepted_values). Source freshness is configured on the raw schema as a load-time check.
+This diagram shows the planned layers. The raw layer (scripts/load_raw.py), the staging views (models/staging) and the intermediate tables (models/intermediate) and the dimensions and `fct_gl_line` (models/marts) exist. Staging renames, casts and trims, has no joins and keeps money in integer cents. Every staging model and column has a description. Key and code columns have generic tests (unique, not_null, relationships, accepted_values). Source freshness is configured on the raw schema as a load-time check.
 
 The intermediate models (models/intermediate) are tables. They hold the shared logic: `int_journal_lines_enriched` (each line with its account and a signed amount), `int_entry_totals` (debit and credit totals per entry), `int_month_ends`, `int_ar_open_items` and `int_ap_open_items` (invoices with an open amount at each month end) and `int_cash_bank_bridge` (GL cash against the bank balance plus reconciling items at each month end). Dates are compared by posting date, not by period label. They have descriptions, generic tests and eleven dbt unit tests with fixed inputs (credit-normal signs, period assignment for a close-window line, zero-amount lines, open items to date, overpayments, the cash bridge).
 
-The dimensions (models/marts) are tables with enforced contracts: `dim_date` (a day spine over the journal months, with period label, month end, quarter, year and a month end flag), `dim_account` (type, normal balance, role, statement and report section), `dim_customer` and `dim_vendor`. Keys have unique and not_null tests, code columns have accepted_values tests, and the intermediate models have relationships tests to `dim_date` and `dim_account`. Four dbt unit tests cover a leap February, a close-window line, the year end and a quarter boundary. `dim_vendor` reads staging for now; a snapshot for vendor history is planned for a later change. The planned facts at line grain are to use the posting date, and the planned facts at account by period grain are to use the period label, see [ADR 0005](docs/adr/0005-date-dimension-and-one-basis.md).
+The dimensions (models/marts) are tables with enforced contracts: `dim_date` (a day spine over the journal months, with period label, month end, quarter, year and a month end flag), `dim_account` (type, normal balance, role, statement and report section), `dim_customer` and `dim_vendor`. Keys have unique and not_null tests, code columns have accepted_values tests, and the intermediate models have relationships tests to `dim_date` and `dim_account`. Four dbt unit tests cover a leap February, a close-window line, the year end and a quarter boundary. `dim_vendor` reads staging for now; a snapshot for vendor history is planned for a later change. Facts at line grain use the posting date, and the planned facts at account by period grain are to use the period label, see [ADR 0005](docs/adr/0005-date-dimension-and-one-basis.md).
+
+`fct_gl_line` is an incremental table with grain one journal line and an enforced contract. A run reloads the latest period in the table and the one before it, so a late posting into the previous period is picked up. A full refresh is the reference. Three dbt unit tests cover the filter, and tests/test_fct_gl_line.py checks that a second run after adding a later period, or a late line, equals a full refresh, and that removing the lookback makes the result differ. See [ADR 0006](docs/adr/0006-incremental-fact.md).
 
 ## Check it
 
@@ -42,7 +44,7 @@ The checks run in a fresh virtual environment (steps 1 and 2 under Check it) on 
 
 ## Honest limits
 
-- The project is partly built. The raw loader, the staging views, the intermediate models and the dimensions are built; the facts, the reports and the rest are planned.
+- The project is partly built. The raw loader, the staging views, the intermediate models, the dimensions and `fct_gl_line` are built; the other facts, the reports and the rest are planned.
 - Only DuckDB is planned to be tested. Cloud warehouse profiles are planned as documentation only.
 - Data is planned to be synthetic and from one fictional company. The models are planned to be a teaching and reference design. They are planned not to be a certified chart of accounts, GAAP or IFRS guidance, or a close or compliance tool.
 
