@@ -55,11 +55,14 @@ def check_csv(path: Path, expected: list[str]) -> None:
                 if number == 1 and row != expected:
                     raise LoaderError(f"header of {name} does not match schema.json")
                 if len(row) != want:
+                    count = len(row)
                     raise LoaderError(
-                        f"row {number} of {name} has {len(row)} fields, expected {want}"
+                        f"row {number} of {name} has {count} field(s), expected {want}"
                     )
     except UnicodeDecodeError as error:
         raise LoaderError(f"{name} is not valid UTF-8") from error
+    except csv.Error as error:
+        raise LoaderError(f"{name} is not valid CSV: {error}") from error
     if seen == 0:
         raise LoaderError(f"header of {name} does not match schema.json")
 
@@ -75,6 +78,13 @@ def verify_sources(
     files: dict[str, str] = manifest["files"]
     for table, spec in schema["tables"].items():
         check_name(table)
+        if not isinstance(spec, dict) or not isinstance(spec.get("columns"), list):
+            raise LoaderError(f"table {table} must have a list of columns")
+        for column in spec["columns"]:
+            if not isinstance(column, dict):
+                raise LoaderError(f"column in {table} must be a JSON object")
+            if not isinstance(column.get("name"), str):
+                raise LoaderError(f"column name in {table} must be a string")
         names = [column["name"] for column in spec["columns"]]
         if not names:
             raise LoaderError(f"no columns for {table}")
