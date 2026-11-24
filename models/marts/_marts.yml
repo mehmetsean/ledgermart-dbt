@@ -1,0 +1,58 @@
+version: 2
+
+models:
+  - name: dim_date
+    description: "One row per calendar day from the first day of the earliest month to the last day of the latest month in the journal. The range uses both posting dates and period labels. Line grain facts join on the posting date. Account by period facts join on the period label or the month end. Synthetic data."
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: date_day
+        description: "Calendar day. Key of the dimension."
+        data_type: date
+        data_tests:
+          - unique
+          - not_null
+      - name: period
+        description: "Accounting period label of the day, YYYY-MM."
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: month_start
+        description: "First day of the month."
+        data_type: date
+        data_tests:
+          - not_null
+      - name: month_end
+        description: "Last day of the month."
+        data_type: date
+        data_tests:
+          - not_null
+      - name: quarter_label
+        description: "Calendar quarter label, for example 2025-Q1."
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: quarter_number
+        description: "Calendar quarter, 1 to 4."
+        data_type: integer
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4]
+                quote: false
+      - name: year_number
+        description: "Calendar year."
+        data_type: integer
+        data_tests:
+          - not_null
+      - name: is_month_end
+        description: "True on the last day of the month."
+        data_type: boolean
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [true, false]
+                quote: false
