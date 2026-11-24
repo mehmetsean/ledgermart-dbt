@@ -22,6 +22,11 @@ def rows(db: Path, sql: str) -> list[tuple[object, ...]]:
     return out
 
 
+def whole(value: object) -> int:
+    assert isinstance(value, int)
+    return value
+
+
 def test_singular_tests_pass_on_clean_data(built: dict[str, Path]) -> None:
     results = json.loads((built["work"] / "results.json").read_text("utf-8"))
     assert failed(results) == []
@@ -46,7 +51,7 @@ def test_trial_balance_grid_has_every_account_and_month(
         "FROM fct_trial_balance_monthly",
     )
     assert got[0][0] == got[0][1]
-    assert got[0][0] > 0
+    assert whole(got[0][0]) > 0
 
 
 def test_trial_balance_sums_match_the_journal(built: dict[str, Path]) -> None:
@@ -56,7 +61,7 @@ def test_trial_balance_sums_match_the_journal(built: dict[str, Path]) -> None:
         "SELECT sum(debit_cents), sum(credit_cents) FROM fct_trial_balance_monthly",
     )
     found = rows(db, "SELECT count(*) FROM fct_trial_balance_monthly")
-    assert int(str(found[0][0])) > 0
+    assert whole(found[0][0]) > 0
     raw = rows(db, "SELECT sum(debit_cents), sum(credit_cents) FROM raw.journal_lines")
     assert got == raw
     assert got[0][0] == got[0][1]
@@ -74,7 +79,7 @@ def test_closing_is_the_running_sum_of_the_journal(built: dict[str, Path]) -> No
         "THEN 1 ELSE 0 END) "
         "FROM fct_trial_balance_monthly t",
     )
-    assert got[0][0] > 0  # type: ignore[operator]
+    assert whole(got[0][0]) > 0
     assert got[0][1] == 0
     first = rows(
         db,
@@ -83,7 +88,7 @@ def test_closing_is_the_running_sum_of_the_journal(built: dict[str, Path]) -> No
         "FROM fct_trial_balance_monthly "
         "WHERE period = (SELECT min(period) FROM dim_date)",
     )
-    assert first[0][0] > 0  # type: ignore[operator]
+    assert whole(first[0][0]) > 0
     assert first[0][1] == 0
 
 
@@ -97,7 +102,7 @@ def test_opening_equals_the_previous_closing(built: dict[str, Path]) -> None:
         "JOIN fct_trial_balance_monthly p ON p.account_id = t.account_id "
         "AND p.period_end = last_day(t.period_end - interval 1 month)",
     )
-    assert got[0][0] > 0  # type: ignore[operator]
+    assert whole(got[0][0]) > 0
     assert got[0][1] == 0
 
 
