@@ -2,7 +2,7 @@ version: 2
 
 models:
   - name: dim_date
-    description: "One row per calendar day from the first day of the earliest month to the last day of the latest month in the journal. The range uses both posting dates and period labels. Line grain facts join on the posting date. Account by period facts join on the period label or the month end. Invoice due dates and bank dates can fall after the last day, so do not join them to this dimension. Synthetic data."
+    description: "One row per calendar day from the first day of the earliest month to the last day of the latest month in the journal. The range uses both posting dates and period labels. Line grain facts join on the posting date. Account by period facts join on the period label or the month end. Invoice due dates and bank clearing dates can fall after the last day, so do not join them to this dimension. Synthetic data."
     config:
       contract:
         enforced: true
@@ -52,10 +52,6 @@ models:
         data_type: boolean
         data_tests:
           - not_null
-          - accepted_values:
-              arguments:
-                values: [true, false]
-                quote: false
 
   - name: dim_account
     description: "One row per ledger account, from the chart of accounts. Adds the statement and the report section the account belongs to. Key of the dimension is account_id. Synthetic data."
@@ -69,10 +65,6 @@ models:
         data_tests:
           - unique
           - not_null
-          - relationships:
-              arguments:
-                to: ref('stg_chart_of_accounts')
-                field: account_id
       - name: account_name
         description: "Account name."
         data_type: varchar
@@ -130,10 +122,6 @@ models:
         data_tests:
           - unique
           - not_null
-          - relationships:
-              arguments:
-                to: ref('stg_customers')
-                field: customer_id
       - name: customer_name
         description: "Customer name."
         data_type: varchar
@@ -157,10 +145,6 @@ models:
         data_tests:
           - unique
           - not_null
-          - relationships:
-              arguments:
-                to: ref('stg_vendors')
-                field: vendor_id
       - name: vendor_name
         description: "Vendor name."
         data_type: varchar

@@ -21,6 +21,41 @@ UNIT_TESTS = [
     "date_spine_covers_leap_february_and_flags_the_29th",
     "date_spine_covers_the_period_label_of_a_close_window_line",
     "date_spine_labels_the_last_quarter_and_year_end",
+    "date_spine_moves_to_the_next_quarter_after_31_march",
+]
+MONTH_END_UNIT_TESTS = UNIT_TESTS[:3]
+MART_TESTS = [
+    "accepted_values_dim_account_account_type__ASSET__LIABILITY__EQUITY__REVENUE__EXPENSE",
+    "accepted_values_dim_account_normal_balance__DEBIT__CREDIT",
+    "accepted_values_dim_account_report_section__ASSETS__LIABILITIES__EQUITY__REVENUE__EXPENSES",
+    "accepted_values_dim_account_role__CASH__AP_CONTROL__AR_CONTROL",
+    "accepted_values_dim_account_statement__BALANCE_SHEET__INCOME_STATEMENT",
+    "accepted_values_dim_date_quarter_number__False__1__2__3__4",
+    "not_null_dim_account_account_id",
+    "not_null_dim_account_account_name",
+    "not_null_dim_account_account_type",
+    "not_null_dim_account_normal_balance",
+    "not_null_dim_account_report_section",
+    "not_null_dim_account_statement",
+    "not_null_dim_customer_customer_id",
+    "not_null_dim_customer_customer_name",
+    "not_null_dim_customer_terms_days",
+    "not_null_dim_date_date_day",
+    "not_null_dim_date_is_month_end",
+    "not_null_dim_date_month_end",
+    "not_null_dim_date_month_start",
+    "not_null_dim_date_period",
+    "not_null_dim_date_quarter_label",
+    "not_null_dim_date_quarter_number",
+    "not_null_dim_date_year_number",
+    "not_null_dim_vendor_category",
+    "not_null_dim_vendor_terms_days",
+    "not_null_dim_vendor_vendor_id",
+    "not_null_dim_vendor_vendor_name",
+    "unique_dim_account_account_id",
+    "unique_dim_customer_customer_id",
+    "unique_dim_date_date_day",
+    "unique_dim_vendor_vendor_id",
 ]
 SOURCE_DATES = [
     ("stg_journal_lines", "posting_date"),
@@ -49,7 +84,7 @@ def test_clean_build_runs_every_mart_and_its_tests(built: dict[str, Path]) -> No
     assert unit_test_names(manifest, "marts") == UNIT_TESTS
     assert all(results[f"unit:{name}"] == "pass" for name in UNIT_TESTS)
     tests = data_test_names(manifest, "marts")
-    assert len(tests) > len(DIMENSIONS)
+    assert tests == MART_TESTS
     assert all(results[name] == "pass" for name in tests)
 
 
@@ -196,6 +231,22 @@ def test_planted_break_fails_the_matching_mart_test(
     assert any(name.startswith(expected) for name in bad), bad
 
 
+def test_posting_date_outside_the_spine_fails_the_date_relationship(
+    fresh: Path, tmp_path: Path
+) -> None:
+    assert run_dbt("run", fresh, tmp_path)["exit"] == "0"
+    day = rows(fresh, "SELECT min(posting_date) FROM int_journal_lines_enriched")[0][0]
+    con = duckdb.connect(str(fresh))
+    con.execute("DELETE FROM dim_date WHERE date_day = ?", [day])
+    con.close()
+    results = run_dbt("test --select int_journal_lines_enriched", fresh, tmp_path)
+    assert results["exit"] != "0"
+    bad = failed(results)
+    expected = "relationships_int_journal_lines_enriched_posting_date"
+    assert len(bad) == 1
+    assert bad[0].startswith(expected), bad
+
+
 def test_contract_rejects_a_missing_column(
     built: dict[str, Path], tmp_path: Path
 ) -> None:
@@ -220,7 +271,7 @@ def test_unit_test_fails_when_the_month_end_flag_is_broken(
     model.write_text(text.replace(old, "false as is_month_end"), encoding="utf-8")
     results = run_dbt("test --select test_type:unit", built["db"], tmp_path, project)
     assert results["exit"] != "0"
-    assert failed(results) == [f"unit:{name}" for name in UNIT_TESTS]
+    assert failed(results) == [f"unit:{name}" for name in MONTH_END_UNIT_TESTS]
 
 
 @pytest.mark.parametrize("name", DIMENSIONS)

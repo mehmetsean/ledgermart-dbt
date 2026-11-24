@@ -19,7 +19,7 @@ A reader who wants to see how a ledger is modeled in dbt has to find a small pro
 ## Checks
 - Generic dbt tests on keys (built for staging and the dimensions).
 - Singular SQL tests for accounting rules.
-- Unit tests with fixed inputs for edge cases. Built for the intermediate models: credit-normal signs, period assignment, zero-amount lines, open items, overpayments and the cash bridge. Aging bucket edges are planned. Built for `dim_date`: a leap February, a close-window line and the year end.
+- Unit tests with fixed inputs for edge cases. Built for the intermediate models: credit-normal signs, period assignment, zero-amount lines, open items, overpayments and the cash bridge. Aging bucket edges are planned. Built for `dim_date`: a leap February, a close-window line, the year end and a quarter boundary.
 - Python tests that plant a break in the data and assert the matching test fails (built for staging, intermediate models and dimensions: tests/test_staging.py, tests/test_intermediate.py and tests/test_marts.py).
 
 ## Decisions

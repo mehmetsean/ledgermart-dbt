@@ -24,6 +24,13 @@ MODELS = [
     "int_journal_lines_enriched",
     "int_month_ends",
 ]
+DIMENSION_TESTS = [
+    "relationships_int_cash_bank_bridge_month_end__date_day__ref_dim_date_",
+    "relationships_int_journal_lines_enriched_account_id__account_id__ref_dim_account_",
+    "relationships_int_journal_lines_enriched_period_end__date_day__ref_dim_date_",
+    "relationships_int_journal_lines_enriched_posting_date__date_day__ref_dim_date_",
+    "relationships_int_month_ends_month_end__date_day__ref_dim_date_",
+]
 UNIT_TESTS = [
     "ap_open_items_follow_payments_to_date",
     "ap_overpayment_shows_negative_open_amount",
@@ -66,7 +73,8 @@ def test_clean_build_runs_models_and_unit_tests(built: dict[str, Path]) -> None:
     assert units == UNIT_TESTS
     assert all(results[f"unit:{name}"] == "pass" for name in UNIT_TESTS)
     tests = data_test_names(manifest, "intermediate")
-    assert tests
+    assert set(DIMENSION_TESTS) <= set(tests)
+    assert "unique_int_month_ends_month_end" in tests
     assert all(results[name] == "pass" for name in tests)
 
 
