@@ -1,6 +1,6 @@
 # Design
 
-Status: the raw loader and the staging views are built (see README). The other layers are planned. This page describes the planned design.
+Status: the raw loader, the staging views and the intermediate models are built (see README). The marts and the rest are planned. This page describes the planned design.
 
 ## Problem
 A reader who wants to see how a ledger is modeled in dbt has to find a small project that runs without a cloud account and checks accounting rules (planned). This project is planned to be that reference, built on synthetic data.
@@ -13,14 +13,14 @@ A reader who wants to see how a ledger is modeled in dbt has to find a small pro
 ## Planned layers
 1. Raw tables loaded by a small Python script (scripts/load_raw.py), which adds a load time and a source hash to every row.
 2. Staging views, one per source table, no joins. Built: rename, cast and trim, money stays in integer cents, descriptions and generic tests on every model.
-3. Intermediate models for shared logic: signed amounts, entry totals, open items, cash bridge.
+3. Intermediate tables for shared logic. Built: signed amounts (`int_journal_lines_enriched`), entry totals, month ends, open AR and AP items per month end, and the cash bridge per month end. Open items and the bridge compare dates by posting date, and keep only invoices with a non-zero open amount. Lines with an unknown account are kept with a null signed amount, so the staging relationship test is the one that flags them.
 4. Marts: dimensions, facts at journal line grain and account by period grain, and report models.
 
 ## Checks
 - Generic dbt tests on keys (built for staging).
 - Singular SQL tests for accounting rules.
-- Unit tests with fixed inputs for edge cases such as aging bucket edges (planned).
-- Python tests that plant a break in the data and assert the matching test fails (built for staging, tests/test_staging.py).
+- Unit tests with fixed inputs for edge cases. Built for the intermediate models: credit-normal signs, period assignment, zero-amount lines, open items and the cash bridge. Aging bucket edges are planned.
+- Python tests that plant a break in the data and assert the matching test fails (built for staging and intermediate models, tests/test_staging.py and tests/test_intermediate.py).
 
 ## Decisions
 See the records in [docs/adr](adr).

@@ -1,0 +1,162 @@
+version: 2
+
+unit_tests:
+  - name: credit_normal_account_signs
+    description: "Credit-normal lines are positive on credit and negative on debit. Debit-normal lines are the reverse."
+    model: int_journal_lines_enriched
+    given:
+      - input: ref('stg_chart_of_accounts')
+        rows:
+          - {account_id: "1000", normal_balance: "DEBIT", role: "CASH"}
+          - {account_id: "4000", normal_balance: "CREDIT"}
+      - input: ref('stg_journal_lines')
+        rows:
+          - {line_id: "L1", posting_date: "2025-01-05", period: "2025-01", account_id: "1000", debit_cents: 700, credit_cents: 0}
+          - {line_id: "L2", posting_date: "2025-01-05", period: "2025-01", account_id: "4000", debit_cents: 0, credit_cents: 5000}
+          - {line_id: "L3", posting_date: "2025-01-06", period: "2025-01", account_id: "4000", debit_cents: 300, credit_cents: 0}
+          - {line_id: "L4", posting_date: "2025-01-06", period: "2025-01", account_id: "1000", debit_cents: 0, credit_cents: 200}
+    expect:
+      rows:
+        - {line_id: "L1", net_debit_cents: 700, signed_amount_cents: 700}
+        - {line_id: "L2", net_debit_cents: -5000, signed_amount_cents: 5000}
+        - {line_id: "L3", net_debit_cents: 300, signed_amount_cents: -300}
+        - {line_id: "L4", net_debit_cents: -200, signed_amount_cents: -200}
+
+  - name: close_window_line_keeps_previous_period
+    description: "A line posted on 3 February with period 2025-01 gets the January period end and the February posting month end."
+    model: int_journal_lines_enriched
+    given:
+      - input: ref('stg_chart_of_accounts')
+        rows:
+          - {account_id: "6100", normal_balance: "DEBIT"}
+      - input: ref('stg_journal_lines')
+        rows:
+          - {line_id: "L1", posting_date: "2025-02-03", period: "2025-01", account_id: "6100", debit_cents: 100, credit_cents: 0}
+          - {line_id: "L2", posting_date: "2024-02-29", period: "2024-02", account_id: "6100", debit_cents: 100, credit_cents: 0}
+    expect:
+      rows:
+        - {line_id: "L1", period_end: "2025-01-31", posting_month_end: "2025-02-28"}
+        - {line_id: "L2", period_end: "2024-02-29", posting_month_end: "2024-02-29"}
+
+  - name: zero_amount_line_is_kept_with_zero_sign
+    description: "A line with zero debit and zero credit stays in the output with a zero signed amount."
+    model: int_journal_lines_enriched
+    given:
+      - input: ref('stg_chart_of_accounts')
+        rows:
+          - {account_id: "4000", normal_balance: "CREDIT"}
+      - input: ref('stg_journal_lines')
+        rows:
+          - {line_id: "L1", posting_date: "2025-01-05", period: "2025-01", account_id: "4000", debit_cents: 0, credit_cents: 0}
+    expect:
+      rows:
+        - {line_id: "L1", net_debit_cents: 0, signed_amount_cents: 0}
+
+  - name: unknown_account_line_is_kept_without_sign
+    description: "A line whose account is not in the chart is kept, with a null signed amount."
+    model: int_journal_lines_enriched
+    given:
+      - input: ref('stg_chart_of_accounts')
+        rows:
+          - {account_id: "4000", normal_balance: "CREDIT"}
+      - input: ref('stg_journal_lines')
+        rows:
+          - {line_id: "L1", posting_date: "2025-01-05", period: "2025-01", account_id: "9999", debit_cents: 50, credit_cents: 0}
+    expect:
+      rows:
+        - {line_id: "L1", account_name: null, net_debit_cents: 50, signed_amount_cents: null}
+
+  - name: entry_totals_with_zero_lines_and_an_unbalanced_entry
+    description: "A zero-amount entry has zero totals. An unbalanced entry shows its difference."
+    model: int_entry_totals
+    given:
+      - input: ref('stg_journal_lines')
+        rows:
+          - {je_id: "E1", posting_date: "2025-01-05", debit_cents: 0, credit_cents: 0}
+          - {je_id: "E1", posting_date: "2025-01-05", debit_cents: 0, credit_cents: 0}
+          - {je_id: "E2", posting_date: "2025-01-06", debit_cents: 1000, credit_cents: 0}
+          - {je_id: "E2", posting_date: "2025-01-07", debit_cents: 0, credit_cents: 900}
+    expect:
+      rows:
+        - {je_id: "E1", line_count: 2, debit_cents: 0, credit_cents: 0, difference_cents: 0, first_posting_date: "2025-01-05", last_posting_date: "2025-01-05"}
+        - {je_id: "E2", line_count: 2, debit_cents: 1000, credit_cents: 900, difference_cents: 100, first_posting_date: "2025-01-06", last_posting_date: "2025-01-07"}
+
+  - name: month_ends_cover_every_month_including_leap_february
+    description: "Month ends run from the first to the last posting month with no gaps."
+    model: int_month_ends
+    given:
+      - input: ref('stg_journal_lines')
+        rows:
+          - {posting_date: "2024-01-15"}
+          - {posting_date: "2024-04-02"}
+    expect:
+      rows:
+        - {month_end: "2024-01-31"}
+        - {month_end: "2024-02-29"}
+        - {month_end: "2024-03-31"}
+        - {month_end: "2024-04-30"}
+
+  - name: ar_open_items_follow_receipts_to_date
+    description: "A partly paid invoice shrinks after the receipt date. A fully paid invoice drops out. An invoice dated after a month end is absent from it."
+    model: int_ar_open_items
+    given:
+      - input: ref('int_month_ends')
+        rows:
+          - {month_end: "2025-01-31"}
+          - {month_end: "2025-02-28"}
+      - input: ref('stg_ar_invoices')
+        rows:
+          - {invoice_id: "I1", customer_id: "C1", invoice_date: "2025-01-10", amount_cents: 1000}
+          - {invoice_id: "I2", customer_id: "C1", invoice_date: "2025-02-01", amount_cents: 500}
+      - input: ref('stg_ar_receipts')
+        rows:
+          - {receipt_id: "R1", invoice_id: "I1", receipt_date: "2025-02-10", amount_cents: 400}
+          - {receipt_id: "R2", invoice_id: "I1", receipt_date: "2025-02-20", amount_cents: 600}
+    expect:
+      rows:
+        - {month_end: "2025-01-31", invoice_id: "I1", invoice_cents: 1000, receipt_cents: 0, open_cents: 1000}
+        - {month_end: "2025-02-28", invoice_id: "I2", invoice_cents: 500, receipt_cents: 0, open_cents: 500}
+
+  - name: ap_open_items_follow_payments_to_date
+    description: "A payment dated on the month end counts for that month end."
+    model: int_ap_open_items
+    given:
+      - input: ref('int_month_ends')
+        rows:
+          - {month_end: "2025-01-31"}
+      - input: ref('stg_ap_invoices')
+        rows:
+          - {invoice_id: "I1", vendor_id: "V1", invoice_date: "2025-01-10", amount_cents: 1000}
+          - {invoice_id: "I2", vendor_id: "V1", invoice_date: "2025-01-12", amount_cents: 700}
+      - input: ref('stg_ap_payments')
+        rows:
+          - {payment_id: "P1", invoice_id: "I1", payment_date: "2025-01-31", amount_cents: 1000}
+          - {payment_id: "P2", invoice_id: "I2", payment_date: "2025-01-31", amount_cents: 200}
+    expect:
+      rows:
+        - {month_end: "2025-01-31", invoice_id: "I2", invoice_cents: 700, payment_cents: 200, open_cents: 500}
+
+  - name: cash_bridge_ties_bank_plus_reconciling_items
+    description: "GL cash of 900 equals bank 1000 plus an outstanding payment of minus 100."
+    model: int_cash_bank_bridge
+    given:
+      - input: ref('int_month_ends')
+        rows:
+          - {month_end: "2025-01-31"}
+          - {month_end: "2025-02-28"}
+      - input: ref('int_journal_lines_enriched')
+        rows:
+          - {posting_date: "2025-01-02", role: "CASH", signed_amount_cents: 1000}
+          - {posting_date: "2025-01-31", role: "CASH", signed_amount_cents: -100}
+          - {posting_date: "2025-01-15", role: null, signed_amount_cents: 777}
+      - input: ref('stg_bank_transactions')
+        rows:
+          - {bank_date: "2025-01-02", amount_cents: 1000}
+          - {bank_date: "2025-02-03", amount_cents: -100}
+      - input: ref('stg_reconciling_items')
+        rows:
+          - {month_end: "2025-01-31", ref_id: "P1", amount_cents: -100}
+    expect:
+      rows:
+        - {month_end: "2025-01-31", gl_cash_cents: 900, bank_balance_cents: 1000, reconciling_item_count: 1, reconciling_cents: -100, difference_cents: 0}
+        - {month_end: "2025-02-28", gl_cash_cents: 900, bank_balance_cents: 900, reconciling_item_count: 0, reconciling_cents: 0, difference_cents: 0}
