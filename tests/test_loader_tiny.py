@@ -5,7 +5,7 @@ from pathlib import Path
 import duckdb
 import pytest
 
-from ledgermart_dbt.loader import LoaderError, load_raw
+from ledgermart_dbt.loader import LoaderError, load_raw, main
 from tests import tiny
 
 
@@ -160,3 +160,27 @@ def test_empty_integer_cell_is_null(tmp_path: Path) -> None:
     assert query(db, "select count(*) from raw.lines where debit_cents is null") == [
         (1,)
     ]
+
+
+def test_missing_schema_file_fails(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    (source / "schema.json").unlink()
+    with pytest.raises(LoaderError, match="missing file schema.json"):
+        load_raw(source, db)
+
+
+def test_main_prints_counts(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    source, db = make(tmp_path)
+    assert main([str(source), str(db)]) == 0
+    out = capsys.readouterr().out
+    assert "raw.accounts: 3 rows" in out
+    assert "raw.lines: 4 rows" in out
+
+
+def test_main_reports_failure(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    source, db = make(tmp_path)
+    (source / "lines.csv").write_text("tampered\n")
+    assert main([str(source), str(db)]) == 1
+    assert "load failed: sha256 mismatch for lines.csv" in capsys.readouterr().out
