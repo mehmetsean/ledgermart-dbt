@@ -22,5 +22,5 @@ Use option 3.
 
 ## Consequences
 - The date range depends on the journal. A report for a month with no lines is not in the spine.
-- Two bases exist in the project, each with one stated use. The trial balance model description says that it checks the period label basis (ADR 0007). The tests for the balance sheet, which are planned, are to say which basis they check.
+- Two bases exist in the project, each with one stated use. The trial balance model description states the period label basis (ADR 0007). The tests for the balance sheet, which are planned, are to say which basis they check.
 - The unit tests for `dim_date` cover a leap February, a close-window line and the year end.

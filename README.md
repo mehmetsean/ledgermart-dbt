@@ -1,6 +1,6 @@
 # ledgermart-dbt
 
-ledgermart-dbt is planned to be a small, runnable dbt project that models a ledger as a finance star schema on DuckDB. The planned input is synthetic bookkeeping data. The trial balance is built. The planned output adds an income statement, a balance sheet and AR and AP aging, with tests that encode accounting rules (every journal entry balances, assets equal liabilities plus equity, control accounts tie to open items). One command is planned to build the models, run every test and write a static docs site. No cloud account is planned to be needed.
+ledgermart-dbt is a small, runnable dbt project that models a ledger as a finance star schema on DuckDB. The input is synthetic bookkeeping data. The trial balance is built. The planned output adds an income statement, a balance sheet and AR and AP aging, with tests that encode accounting rules (every journal entry balances, assets equal liabilities plus equity, control accounts tie to open items). One command is planned to build the models, run every test and write a static docs site. No cloud account is planned to be needed.
 
 Not affiliated with dbt Labs. dbt and DuckDB are named only to say what the project runs on.
 
@@ -26,7 +26,7 @@ The dimensions (models/marts) are tables with enforced contracts: `dim_date` (a 
 
 `fct_gl_line` is an incremental table with grain one journal line and an enforced contract. A run reloads the latest period in the table and the one before it, so a late posting into the previous period is picked up. A full refresh is the reference. Three dbt unit tests cover the filter, and tests/test_fct_gl_line.py checks that a second run after adding a later period, or a late line, equals a full refresh, and that removing the lookback makes the result differ. See [ADR 0006](docs/adr/0006-incremental-fact.md).
 
-`fct_trial_balance_monthly` has one row for every account and month: opening, debits, credits and closing in integer cents, as net debit (a credit balance is negative). It groups by the period label and has no year end close. Three dbt unit tests hold values worked out by hand. Four singular tests in tests/singular check that every journal entry balances, that the trial balance has equal debits and credits and zero opening and closing sums in each period, that its debits and credits per period equal those of `fct_gl_line`, and that no journal line has an unknown account. tests/test_trial_balance.py plants a data break for the entry and account tests, breaks a copy of the model for the balance test, and checks that each one fails. See [ADR 0007](docs/adr/0007-trial-balance.md).
+`fct_trial_balance_monthly` has one row for every account and month: opening, debits, credits and closing in integer cents, as net debit (a credit balance is negative). It groups by the period label and has no year end close. Three dbt unit tests hold values worked out by hand. Four singular tests in tests/singular check that every journal entry balances, that the trial balance has equal debits and credits and zero opening and closing sums in each period, that its debits and credits per period equal those of `fct_gl_line`, and that no journal line has an unknown account. tests/test_trial_balance.py plants a data break for the entry and account tests, breaks a copy of the model for the balance and match tests, and checks that each one fails. See [ADR 0007](docs/adr/0007-trial-balance.md).
 
 ## Check it
 
@@ -48,7 +48,7 @@ The checks run in a fresh virtual environment (steps 1 and 2 under Check it) on 
 
 - The project is partly built. The raw loader, the staging views, the intermediate models, the dimensions, `fct_gl_line` and `fct_trial_balance_monthly` are built; the other facts, the reports and the rest are planned.
 - Only DuckDB is planned to be tested. Cloud warehouse profiles are planned as documentation only.
-- Data is planned to be synthetic and from one fictional company. The models are planned to be a teaching and reference design. They are planned not to be a certified chart of accounts, GAAP or IFRS guidance, or a close or compliance tool.
+- Data is synthetic and from one fictional company. The models are a teaching and reference design. They are not a certified chart of accounts, GAAP or IFRS guidance, or a close or compliance tool.
 
 ## Disclaimer
 
