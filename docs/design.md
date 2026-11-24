@@ -3,7 +3,7 @@
 Status: the raw loader and the staging views are built (see README). The other layers are planned. This page describes the planned design.
 
 ## Problem
-A reader who wants to see how a ledger is modeled in dbt has to find a small project that runs without a cloud account and checks accounting rules. This project is planned to be that reference, built on synthetic data.
+A reader who wants to see how a ledger is modeled in dbt has to find a small project that runs without a cloud account and checks accounting rules (planned). This project is planned to be that reference, built on synthetic data.
 
 ## Constraints
 - It is planned to run on a laptop with no account, with CI on the same code path.
@@ -16,11 +16,11 @@ A reader who wants to see how a ledger is modeled in dbt has to find a small pro
 3. Intermediate models for shared logic: signed amounts, entry totals, open items, cash bridge.
 4. Marts: dimensions, facts at journal line grain and account by period grain, and report models.
 
-## Planned checks
-- Generic dbt tests on keys.
+## Checks
+- Generic dbt tests on keys (built for staging).
 - Singular SQL tests for accounting rules.
-- Unit tests with fixed inputs for edge cases such as aging bucket edges.
-- Python tests that plant a break in the data and assert the matching test fails.
+- Unit tests with fixed inputs for edge cases such as aging bucket edges (planned).
+- Python tests that plant a break in the data and assert the matching test fails (built for staging, tests/test_staging.py).
 
 ## Decisions
 See the records in [docs/adr](adr).

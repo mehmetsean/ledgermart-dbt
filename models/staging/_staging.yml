@@ -394,7 +394,7 @@ models:
           - not_null
 
   - name: stg_bank_transactions
-    description: "Staging view of raw.bank_transactions. Bank statement lines. Each clears one payment or receipt, a few business days after its GL date. Renamed, cast and trimmed, no joins. Money stays in integer cents. Synthetic data."
+    description: "Staging view of raw.bank_transactions. Bank statement lines. Each clears one payment or receipt. Renamed, cast and trimmed, no joins. Money stays in integer cents. Synthetic data."
     columns:
       - name: bank_txn_id
         description: "Bank line id."
@@ -480,14 +480,14 @@ models:
           - not_null
 
   - name: stg_labels
-    description: "Staging view of raw.labels. One row per injected anomaly. Journal anomalies point to the first line of the entry; every line with the same je_id is part of it. A split_invoice label points to the first invoice of the group and lists the others in details. Renamed, cast and trimmed, no joins. Money stays in integer cents. Synthetic data."
+    description: "Staging view of raw.labels. One row per injected anomaly. Renamed, cast and trimmed, no joins. Money stays in integer cents. Synthetic data."
     data_tests:
       - unique_combination:
           arguments:
             columns: [table_name, row_id, anomaly_type]
     columns:
       - name: table_name
-        description: "Table holding the row. Renamed from table."
+        description: "Table holding the row."
         data_tests:
           - not_null
           - accepted_values:

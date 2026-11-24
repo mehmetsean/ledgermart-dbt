@@ -1,4 +1,5 @@
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -104,7 +105,7 @@ def test_clean_build_passes(built: dict[str, Path]) -> None:
     models = [name for name in results if name.startswith("stg_")]
     assert sorted(models) == sorted(f"stg_{table}" for table in TABLES)
     tests = [n for n in results if n not in models and n not in ("exit", "out")]
-    assert len(tests) > 100
+    assert len(tests) == 124
     assert "unique_stg_journal_lines_line_id" in tests
     assert "unique_stg_chart_of_accounts_account_id" in tests
 
@@ -166,7 +167,7 @@ def test_every_source_table_has_freshness_config(built: dict[str, Path]) -> None
 
 def test_staging_models_have_no_joins() -> None:
     for path in (ROOT / "models" / "staging").glob("*.sql"):
-        assert " join " not in path.read_text(encoding="utf-8").lower()
+        assert not re.search(r"\bjoin\b", path.read_text(encoding="utf-8"), re.I)
 
 
 def test_trim_and_empty_to_null(fresh: Path, tmp_path: Path) -> None:
@@ -191,6 +192,11 @@ BREAKS = [
         "UPDATE raw.journal_lines SET account_id = '9999' WHERE line_id = "
         "(SELECT min(line_id) FROM raw.journal_lines)",
         "relationships_stg_journal_lines_account_id",
+    ),
+    (
+        "UPDATE raw.ap_invoices SET vendor_id = 'V-9999' WHERE invoice_id = "
+        "(SELECT min(invoice_id) FROM raw.ap_invoices)",
+        "relationships_stg_ap_invoices_vendor_id",
     ),
     (
         "UPDATE raw.chart_of_accounts SET account_type = 'BOGUS' "

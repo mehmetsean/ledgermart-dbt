@@ -18,7 +18,7 @@ flowchart LR
     facts --> rpt
 ```
 
-This diagram shows the planned layers. The raw layer (scripts/load_raw.py) and the staging views (models/staging) exist. Staging renames, casts and trims, has no joins and keeps money in integer cents. Every staging model and column has a description and generic tests (unique, not_null, relationships, accepted_values). Source freshness is configured on the raw schema as a load-time check.
+This diagram shows the planned layers. The raw layer (scripts/load_raw.py) and the staging views (models/staging) exist. Staging renames, casts and trims, has no joins and keeps money in integer cents. Every staging model and column has a description. Key and code columns have generic tests (unique, not_null, relationships, accepted_values). Source freshness is configured on the raw schema as a load-time check.
 
 ## Check it
 
@@ -34,7 +34,7 @@ To run the models by hand: load the raw tables with `python scripts/load_raw.py 
 
 The script runs ruff, the ruff format check, mypy in strict mode on `src`, sqlfluff, `dbt --version` and pytest. The same commands are in `.github/workflows/ci.yml`.
 
-Checks run locally before the first pull request: all of the above, in a fresh virtual environment, on one machine with one Python version. The CI workflow runs the same commands as the local check. Only one Python version is run, so no multi-version claim is made.
+The checks run in a fresh virtual environment (steps 1 and 2 under Check it) on one Python version. The CI workflow runs the same commands as the local check.
 
 ## Honest limits
 
