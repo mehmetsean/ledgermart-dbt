@@ -6,7 +6,7 @@ The optional dbt extra installs dbt-core and dbt-duckdb. Dev tools (pytest, pyte
 
 - dbt-core: Apache-2.0
 - dbt-duckdb: Apache-2.0 (the package metadata says Apache-2)
-- duckdb: MIT
+- duckdb 2.0.1: MIT (runtime dependency)
 - pytest: MIT
 - pytest-cov: MIT
 - hypothesis: MPL-2.0

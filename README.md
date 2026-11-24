@@ -4,7 +4,7 @@ ledgermart-dbt is planned to be a small, runnable dbt project that models a ledg
 
 Not affiliated with dbt Labs. dbt and DuckDB are named only to say what the project runs on.
 
-Status: scaffold only. There are no dbt models yet. The repo holds the project config, the license, the checks and the design documents. The plan is in [docs/spec.md](docs/spec.md), the short design is in [docs/design.md](docs/design.md) and the decisions are in [docs/adr](docs/adr).
+Status: scaffold and raw loader only. There are no dbt models yet. The repo holds the project config, the license, the checks, the design documents and a raw loader (scripts/load_raw.py) that checks synthbiz files against their manifest before loading them to DuckDB. The plan is in [docs/spec.md](docs/spec.md), the short design is in [docs/design.md](docs/design.md) and the decisions are in [docs/adr](docs/adr).
 
 ## Planned layout
 

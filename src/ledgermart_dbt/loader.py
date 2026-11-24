@@ -60,6 +60,11 @@ def verify_sources(
     files: dict[str, str] = manifest["files"]
     for table, spec in schema["tables"].items():
         check_name(table)
+        names = [column["name"] for column in spec["columns"]]
+        if not names:
+            raise LoaderError(f"no columns for {table}")
+        if len(set(names)) != len(names):
+            raise LoaderError(f"duplicate column name in {table}")
         for column in spec["columns"]:
             check_name(column["name"])
             if column["type"] not in SQL_TYPES:
@@ -107,7 +112,10 @@ def load_raw(
         hashes = verify_sources(source_dir, schema, manifest)
     except (KeyError, TypeError) as error:
         raise LoaderError(f"schema.json is missing {error}") from error
-    stamp = (loaded_at or datetime.now(UTC)).replace(tzinfo=None)
+    moment = loaded_at or datetime.now(UTC)
+    if moment.tzinfo is not None:
+        moment = moment.astimezone(UTC).replace(tzinfo=None)
+    stamp = moment
     counts: dict[str, int] = {}
     db_path.parent.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect(str(db_path))

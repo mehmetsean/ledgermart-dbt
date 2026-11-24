@@ -1,7 +1,7 @@
 import json
 import subprocess
 import sys
-from datetime import datetime
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
 import duckdb
@@ -138,7 +138,7 @@ def test_bad_identifier_in_schema_fails(tmp_path: Path) -> None:
     schema = json.loads((source / "schema.json").read_text())
     schema["tables"]["lines; drop table x"] = schema["tables"].pop("lines")
     (source / "schema.json").write_text(json.dumps(schema))
-    with pytest.raises(LoaderError, match="bad name"):
+    with pytest.raises(LoaderError, match="bad name in schema"):
         load_raw(source, db)
 
 
@@ -284,7 +284,7 @@ def test_real_synthbiz_output_loads(tmp_path: Path) -> None:
     subprocess.run(run, check=True, capture_output=True)
     counts = load_raw(out, tmp_path / "real.duckdb")
     assert len(counts) >= 8
-    assert all(rows > 0 for table, rows in counts.items() if table != "labels")
+    assert all(rows > 0 for table, rows in counts.items())
 
 
 def test_table_without_columns_fails(tmp_path: Path) -> None:
@@ -294,3 +294,52 @@ def test_table_without_columns_fails(tmp_path: Path) -> None:
     (source / "schema.json").write_text(json.dumps(schema))
     with pytest.raises(LoaderError, match="schema.json is missing"):
         load_raw(source, db)
+
+
+def test_invalid_manifest_json_fails(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    (source / "manifest.json").write_text("{not json")
+    with pytest.raises(LoaderError, match="manifest.json is not valid JSON"):
+        load_raw(source, db)
+
+
+def test_manifest_as_list_fails(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    (source / "manifest.json").write_text("[]")
+    with pytest.raises(LoaderError, match="manifest.json must hold a JSON object"):
+        load_raw(source, db)
+
+
+def test_column_without_type_fails(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    schema = json.loads((source / "schema.json").read_text())
+    del schema["tables"]["lines"]["columns"][1]["type"]
+    (source / "schema.json").write_text(json.dumps(schema))
+    with pytest.raises(LoaderError, match="schema.json is missing 'type'"):
+        load_raw(source, db)
+
+
+def test_duplicate_column_names_fail(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    schema = json.loads((source / "schema.json").read_text())
+    schema["tables"]["lines"]["columns"][1]["name"] = "line_id"
+    (source / "schema.json").write_text(json.dumps(schema))
+    with pytest.raises(LoaderError, match="duplicate column name in lines"):
+        load_raw(source, db)
+
+
+def test_empty_column_list_fails(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    schema = json.loads((source / "schema.json").read_text())
+    schema["tables"]["lines"]["columns"] = []
+    (source / "schema.json").write_text(json.dumps(schema))
+    with pytest.raises(LoaderError, match="no columns for lines"):
+        load_raw(source, db)
+
+
+def test_aware_loaded_at_is_converted_to_utc(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    zone = timezone(timedelta(hours=-8))
+    load_raw(source, db, loaded_at=datetime(2026, 1, 2, 3, 4, 5, tzinfo=zone))
+    when = datetime(2026, 1, 2, 11, 4, 5, tzinfo=UTC).replace(tzinfo=None)
+    assert query(db, "select distinct _loaded_at from raw.accounts") == [(when,)]
