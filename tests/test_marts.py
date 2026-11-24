@@ -17,8 +17,14 @@ from .dbt_helpers import (
 )
 
 DIMENSIONS = ["dim_account", "dim_customer", "dim_date", "dim_vendor"]
-FACTS = ["fct_gl_line", "fct_trial_balance_monthly"]
+FACTS = [
+    "fct_gl_line",
+    "fct_trial_balance_monthly",
+    "rpt_balance_sheet_monthly",
+    "rpt_income_statement_monthly",
+]
 UNIT_TESTS = [
+    "balance_sheet_adds_cumulative_net_income_to_equity",
     "date_spine_covers_leap_february_and_flags_the_29th",
     "date_spine_covers_the_period_label_of_a_close_window_line",
     "date_spine_labels_the_last_quarter_and_year_end",
@@ -27,11 +33,12 @@ UNIT_TESTS = [
     "gl_line_incremental_lookback_crosses_the_year_end",
     "gl_line_incremental_on_an_empty_table_loads_every_line",
     "gl_line_incremental_reloads_latest_period_and_one_before",
+    "income_statement_signs_revenue_and_expense",
     "trial_balance_carries_the_balance_through_a_quiet_period",
     "trial_balance_rolls_opening_to_closing_for_two_accounts",
     "trial_balance_uses_the_period_label_across_the_year_end",
 ]
-MONTH_END_UNIT_TESTS = UNIT_TESTS[:3]
+MONTH_END_UNIT_TESTS = [n for n in UNIT_TESTS if n.startswith("date_spine")][:3]
 MART_TESTS = [
     "accepted_values_dim_account_account_type__ASSET__LIABILITY__EQUITY__REVENUE__EXPENSE",
     "accepted_values_dim_account_normal_balance__DEBIT__CREDIT",
@@ -39,6 +46,8 @@ MART_TESTS = [
     "accepted_values_dim_account_role__CASH__AP_CONTROL__AR_CONTROL",
     "accepted_values_dim_account_statement__BALANCE_SHEET__INCOME_STATEMENT",
     "accepted_values_dim_date_quarter_number__False__1__2__3__4",
+    "accepted_values_rpt_balance_sheet_monthly_report_section__ASSETS__LIABILITIES__EQUITY",
+    "accepted_values_rpt_income_statement_monthly_report_section__REVENUE__EXPENSES",
     "not_null_dim_account_account_id",
     "not_null_dim_account_account_name",
     "not_null_dim_account_account_type",
@@ -77,11 +86,24 @@ MART_TESTS = [
     "not_null_fct_trial_balance_monthly_opening_net_debit_cents",
     "not_null_fct_trial_balance_monthly_period",
     "not_null_fct_trial_balance_monthly_period_end",
+    "not_null_rpt_balance_sheet_monthly_account_id",
+    "not_null_rpt_balance_sheet_monthly_amount_cents",
+    "not_null_rpt_balance_sheet_monthly_period",
+    "not_null_rpt_balance_sheet_monthly_period_end",
+    "not_null_rpt_balance_sheet_monthly_report_section",
+    "not_null_rpt_income_statement_monthly_account_id",
+    "not_null_rpt_income_statement_monthly_amount_cents",
+    "not_null_rpt_income_statement_monthly_period",
+    "not_null_rpt_income_statement_monthly_period_end",
+    "not_null_rpt_income_statement_monthly_report_section",
     "relationships_fct_gl_line_account_id__account_id__ref_dim_account_",
     "relationships_fct_gl_line_posting_date__date_day__ref_dim_date_",
     "relationships_fct_trial_balance_monthly_account_id__account_id__ref_dim_account_",
     "relationships_fct_trial_balance_monthly_period_end__month_end__ref_dim_date_",
+    "relationships_rpt_income_statement_monthly_account_id__account_id__ref_dim_account_",
     "unique_combination_fct_trial_balance_monthly_account_id__period",
+    "unique_combination_rpt_balance_sheet_monthly_account_id__period",
+    "unique_combination_rpt_income_statement_monthly_account_id__period",
     "unique_dim_account_account_id",
     "unique_dim_customer_customer_id",
     "unique_dim_date_date_day",

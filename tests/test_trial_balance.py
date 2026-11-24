@@ -11,7 +11,9 @@ ENTRIES = "assert_every_entry_balances"
 BALANCE = "assert_trial_balance_balances"
 ACCOUNTS = "assert_no_line_has_an_unknown_account"
 MATCH = "assert_trial_balance_matches_gl_line"
-SINGULAR = [ENTRIES, BALANCE, ACCOUNTS, MATCH]
+SHEET = "assert_balance_sheet_balances"
+INCOME = "assert_net_income_ties_to_balance_sheet"
+SINGULAR = [ENTRIES, BALANCE, ACCOUNTS, MATCH, SHEET, INCOME]
 FIRST_LINE = "(SELECT min(line_id) FROM raw.journal_lines)"
 
 
@@ -139,7 +141,7 @@ def test_unbalanced_entry_also_unbalances_the_trial_balance(
     con.close()
     assert run_dbt("run", fresh, tmp_path)["exit"] == "0"
     results = run_dbt("test --select test_type:singular", fresh, tmp_path)
-    assert failed(results) == sorted([ENTRIES, BALANCE])
+    assert failed(results) == sorted([ENTRIES, BALANCE, SHEET])
 
 
 def test_trial_balance_test_fails_when_the_model_drops_a_credit(

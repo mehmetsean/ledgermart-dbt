@@ -292,3 +292,85 @@ models:
         data_type: bigint
         data_tests:
           - not_null
+
+  - name: rpt_income_statement_monthly
+    description: "Monthly income statement lines, one row per revenue or expense account and period. The amount is in the natural sign of the section: revenue is credits minus debits and expenses are debits minus credits, so net income of a period is revenue minus expenses. Built on fct_trial_balance_monthly, so it uses the period label (ADR 0005, ADR 0008). Money stays in integer cents. Synthetic data."
+    config:
+      contract:
+        enforced: true
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [account_id, period]
+    columns:
+      - name: account_id
+        description: "Account number of a revenue or expense account."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_account')
+                field: account_id
+      - name: period
+        description: "Accounting period label, YYYY-MM."
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: period_end
+        description: "Month end of the period."
+        data_type: date
+        data_tests:
+          - not_null
+      - name: report_section
+        description: "REVENUE or EXPENSES."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["REVENUE", "EXPENSES"]
+      - name: amount_cents
+        description: "Amount of the period in cents, in the natural sign of the section."
+        data_type: bigint
+        data_tests:
+          - not_null
+
+  - name: rpt_balance_sheet_monthly
+    description: "Monthly balance sheet lines at each month end, one row per asset, liability or equity account and period, plus one row per period with the account id NET_INCOME_TO_DATE. That row is the cumulative net income of all revenue and expense accounts, shown in equity, because there is no year end close (ADR 0007, ADR 0008). Assets are net debit and liabilities and equity are net credit, so every amount is in the natural sign of its section. Money stays in integer cents. Synthetic data."
+    config:
+      contract:
+        enforced: true
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [account_id, period]
+    columns:
+      - name: account_id
+        description: "Account number of an asset, liability or equity account, or NET_INCOME_TO_DATE."
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: period
+        description: "Accounting period label, YYYY-MM."
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: period_end
+        description: "Month end of the period."
+        data_type: date
+        data_tests:
+          - not_null
+      - name: report_section
+        description: "ASSETS, LIABILITIES or EQUITY."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["ASSETS", "LIABILITIES", "EQUITY"]
+      - name: amount_cents
+        description: "Balance at the month end in cents, in the natural sign of the section."
+        data_type: bigint
+        data_tests:
+          - not_null
