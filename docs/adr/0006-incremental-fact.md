@@ -21,5 +21,5 @@ Use option 3. The filter keeps lines with a period at or after one month before 
 ## Consequences
 - An incremental run is designed to read the lines of two periods plus the new ones, not the whole journal. The read volume is not measured yet.
 - tests/test_fct_gl_line.py compares the incremental result with a full refresh after a new period, after a late line and after a changed amount in the window. It also checks that a line two periods back and a line deleted in the source are not touched until a full refresh, and that an emptied table is reloaded. A copy of the model without the lookback is checked to differ, so the test can see the failure.
-- Three dbt unit tests fix the filter, including the year end. They set `is_incremental` and the existing table by hand.
+- Four dbt unit tests fix the filter, including the year end and an empty table. They set `is_incremental` and the existing table by hand.
 - The benchmark that compares incremental time with full refresh time is planned for a later change.

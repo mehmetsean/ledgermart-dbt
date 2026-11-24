@@ -11,4 +11,4 @@ Floating point money drifts, and an accounting test that compares sums needs exa
 3. Integer cents everywhere, with dollars only in display columns.
 
 ## Decision
-Use option 3. Display columns are planned to divide by 100 with one explicit rounding rule, The first report models (ADR 0008) keep integer cents and have no display columns yet, so the rule is planned to be written in this record with the first display column.
+Use option 3. Display columns are planned to divide by 100 with one explicit rounding rule. The first report models (ADR 0008) keep integer cents and have no display columns yet, so the rule is planned to be written in this record with the first display column.

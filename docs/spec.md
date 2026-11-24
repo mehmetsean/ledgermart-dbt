@@ -1,6 +1,6 @@
 # ledgermart-dbt spec (v0.1)
 
-Status: the raw loader, the staging views, the intermediate models, the four dimensions, the general ledger line fact, the monthly trial balance, the income statement and the balance sheet are built (see README). The other facts, the reports and the rest are planned. This spec describes planned behavior. Nothing below is built unless the README says so.
+Status: the raw loader, the staging views, the intermediate models, the four dimensions, the general ledger line fact, the monthly trial balance, the income statement and the balance sheet are built (see README). The other facts, the aging reports and the rest are planned. This spec describes planned behavior. Nothing below is built unless the README says so.
 
 ## Problem
 
