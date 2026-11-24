@@ -13,6 +13,7 @@ ACCOUNTS = "assert_no_line_has_an_unknown_account"
 MATCH = "assert_trial_balance_matches_gl_line"
 SHEET = "assert_balance_sheet_balances"
 INCOME = "assert_net_income_ties_to_balance_sheet"
+CASH = "assert_gl_cash_ties_to_bank_plus_reconciling_items"
 SINGULAR = [
     ENTRIES,
     BALANCE,
@@ -24,6 +25,7 @@ SINGULAR = [
     "assert_ap_open_items_tie_to_control_account",
     "assert_ar_aging_ties_to_open_items",
     "assert_ap_aging_ties_to_open_items",
+    CASH,
 ]
 FIRST_LINE = "(SELECT min(line_id) FROM raw.journal_lines)"
 
@@ -152,7 +154,7 @@ def test_unbalanced_entry_also_unbalances_the_trial_balance(
     con.close()
     assert run_dbt("run", fresh, tmp_path)["exit"] == "0"
     results = run_dbt("test --select test_type:singular", fresh, tmp_path)
-    assert failed(results) == sorted([ENTRIES, BALANCE, SHEET])
+    assert failed(results) == sorted([ENTRIES, BALANCE, SHEET, CASH])
 
 
 def test_trial_balance_test_fails_when_the_model_drops_a_credit(
@@ -170,7 +172,7 @@ def test_trial_balance_test_fails_when_the_model_drops_a_credit(
     assert run["exit"] == "0"
     results = run_dbt("test --select test_type:singular", db, tmp_path, project)
     assert results["exit"] != "0"
-    assert failed(results) == sorted([MATCH, BALANCE])
+    assert failed(results) == sorted([MATCH, BALANCE, CASH])
 
 
 def test_trial_balance_test_fails_when_the_closing_balance_is_off(
@@ -188,7 +190,7 @@ def test_trial_balance_test_fails_when_the_closing_balance_is_off(
     run = run_dbt("run --select fct_trial_balance_monthly", db, tmp_path, project)
     assert run["exit"] == "0"
     results = run_dbt("test --select test_type:singular", db, tmp_path, project)
-    assert failed(results) == [BALANCE]
+    assert failed(results) == sorted([BALANCE, CASH])
 
 
 def test_unknown_account_makes_the_table_sums_differ_from_the_journal(
@@ -216,7 +218,7 @@ def test_failed_entry_test_skips_the_models_built_on_the_ledger_fact(
     assert results[BALANCE] == "skipped"
 
 
-def test_dropped_period_fails_the_match_test_alone(
+def test_dropped_period_fails_the_match_test_and_the_cash_tie(
     built: dict[str, Path], tmp_path: Path
 ) -> None:
     db = tmp_path / "copy.duckdb"
@@ -233,7 +235,7 @@ def test_dropped_period_fails_the_match_test_alone(
     run = run_dbt("run --select fct_trial_balance_monthly", db, tmp_path, project)
     assert run["exit"] == "0"
     results = run_dbt("test --select test_type:singular", db, tmp_path, project)
-    assert failed(results) == [MATCH]
+    assert failed(results) == sorted([MATCH, CASH])
 
 
 def test_trial_balance_test_fails_when_the_opening_balance_is_off(

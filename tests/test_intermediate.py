@@ -212,7 +212,7 @@ def test_shifted_bank_amount_breaks_the_bridge(fresh: Path, tmp_path: Path) -> N
         "UPDATE raw.bank_transactions SET amount_cents = amount_cents + 5 "
         "WHERE bank_txn_id = 'BK-000001'",
     )
-    assert failed(results) == []
+    assert failed(results) == ["assert_gl_cash_ties_to_bank_plus_reconciling_items"]
     got = rows(
         fresh,
         "SELECT difference_cents FROM int_cash_bank_bridge ORDER BY month_end",
