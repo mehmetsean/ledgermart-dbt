@@ -1,0 +1,162 @@
+import json
+from datetime import datetime
+from pathlib import Path
+
+import duckdb
+import pytest
+
+from ledgermart_dbt.loader import LoaderError, load_raw
+from tests import tiny
+
+
+def make(tmp_path: Path) -> tuple[Path, Path]:
+    source = tmp_path / "src"
+    tiny.write_tiny(source)
+    return source, tmp_path / "out.duckdb"
+
+
+def query(db: Path, sql: str) -> list[tuple[object, ...]]:
+    con = duckdb.connect(str(db), read_only=True)
+    try:
+        return con.execute(sql).fetchall()
+    finally:
+        con.close()
+
+
+def test_row_counts_and_sums(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    counts = load_raw(source, db)
+    assert counts == tiny.ROWS
+    assert query(db, "select count(*) from raw.accounts") == [(3,)]
+    assert query(db, "select count(*) from raw.lines") == [(4,)]
+    sums = query(db, "select sum(debit_cents), sum(credit_cents) from raw.lines")
+    assert sums == [(12550, 12550)]
+
+
+def test_money_is_integer_cents(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    load_raw(source, db)
+    types = dict(
+        query(
+            db,
+            "select column_name, data_type from "
+            "information_schema.columns where table_name = 'lines'",
+        )
+    )
+    assert types["debit_cents"] == "BIGINT"
+    assert types["credit_cents"] == "BIGINT"
+    assert types["posted"] == "DATE"
+    assert query(db, "select debit_cents from raw.lines where line_id = 'L1'") == [
+        (10050,)
+    ]
+
+
+def test_loader_columns(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    when = datetime(2026, 1, 2, 3, 4, 5)
+    load_raw(source, db, loaded_at=when)
+    rows = query(db, "select distinct _loaded_at, _source_sha256 from raw.accounts")
+    assert rows == [(when, tiny.sha(tiny.ACCOUNTS))]
+    rows = query(db, "select distinct _source_sha256 from raw.lines")
+    assert rows == [(tiny.sha(tiny.LINES),)]
+    types = dict(
+        query(
+            db,
+            "select column_name, data_type from "
+            "information_schema.columns where table_name = 'lines'",
+        )
+    )
+    assert types["_loaded_at"] == "TIMESTAMP"
+
+
+def test_empty_cell_is_null(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    load_raw(source, db)
+    assert query(db, "select count(*) from raw.lines where memo is null") == [(2,)]
+
+
+def test_reload_replaces_rows(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    load_raw(source, db)
+    load_raw(source, db)
+    assert query(db, "select count(*) from raw.lines") == [(4,)]
+
+
+def test_hash_mismatch_fails_and_writes_nothing(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    (source / "lines.csv").write_text(tiny.LINES + "L5,2025-02-01,1000,1,0,\n")
+    with pytest.raises(LoaderError, match="sha256 mismatch for lines.csv"):
+        load_raw(source, db)
+    assert not db.exists()
+
+
+def test_missing_manifest_entry_fails(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    manifest = json.loads((source / "manifest.json").read_text())
+    del manifest["files"]["accounts.csv"]
+    (source / "manifest.json").write_text(json.dumps(manifest))
+    with pytest.raises(LoaderError, match="accounts.csv is not in the manifest"):
+        load_raw(source, db)
+
+
+def test_missing_csv_fails(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    (source / "accounts.csv").unlink()
+    with pytest.raises(LoaderError, match="missing file accounts.csv"):
+        load_raw(source, db)
+
+
+def test_header_mismatch_fails(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    bad = tiny.ACCOUNTS.replace("account_name", "name")
+    (source / "accounts.csv").write_text(bad)
+    manifest = json.loads((source / "manifest.json").read_text())
+    manifest["files"]["accounts.csv"] = tiny.sha(bad)
+    (source / "manifest.json").write_text(json.dumps(manifest))
+    with pytest.raises(LoaderError, match="header of accounts.csv"):
+        load_raw(source, db)
+
+
+def test_fractional_cents_fail(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    bad = tiny.LINES.replace("10050", "100.50")
+    (source / "lines.csv").write_text(bad)
+    manifest = json.loads((source / "manifest.json").read_text())
+    manifest["files"]["lines.csv"] = tiny.sha(bad)
+    (source / "manifest.json").write_text(json.dumps(manifest))
+    with pytest.raises(LoaderError, match="lines"):
+        load_raw(source, db)
+    assert query(
+        db, "select count(*) from information_schema.tables where table_schema = 'raw'"
+    ) == [(0,)]
+
+
+def test_bad_identifier_in_schema_fails(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    schema = json.loads((source / "schema.json").read_text())
+    schema["tables"]["lines; drop table x"] = schema["tables"].pop("lines")
+    (source / "schema.json").write_text(json.dumps(schema))
+    with pytest.raises(LoaderError, match="bad name"):
+        load_raw(source, db)
+
+
+def test_unknown_type_fails(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    schema = json.loads((source / "schema.json").read_text())
+    schema["tables"]["lines"]["columns"][1]["type"] = "float"
+    (source / "schema.json").write_text(json.dumps(schema))
+    with pytest.raises(LoaderError, match="unsupported type float"):
+        load_raw(source, db)
+
+
+def test_empty_integer_cell_is_null(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    text = tiny.LINES.replace("L3,2025-01-31,6000,2500", "L3,2025-01-31,6000,")
+    (source / "lines.csv").write_text(text)
+    manifest = json.loads((source / "manifest.json").read_text())
+    manifest["files"]["lines.csv"] = tiny.sha(text)
+    (source / "manifest.json").write_text(json.dumps(manifest))
+    load_raw(source, db)
+    assert query(db, "select count(*) from raw.lines where debit_cents is null") == [
+        (1,)
+    ]

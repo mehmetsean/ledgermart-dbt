@@ -10,7 +10,9 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = "LicenseRef-Proprietary"
 license-files = ["LICENSE"]
-dependencies = []
+dependencies = [
+    "duckdb==2.0.1",
+]
 
 [project.optional-dependencies]
 dbt = [
@@ -25,7 +27,12 @@ dev = [
     "mypy==2.4.1",
     "sqlfluff==4.5.0",
     "pre-commit==4.7.0",
+    "pyyaml==6.0.4",
+    "synthbiz @ git+https://github.com/mehmetsean/synthbiz@e60de623bba11135dac1794a8e883bcc9b02face",
 ]
+
+[tool.hatch.metadata]
+allow-direct-references = true
 
 [tool.hatch.version]
 path = "src/ledgermart_dbt/__init__.py"
