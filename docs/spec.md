@@ -57,7 +57,7 @@ See [docs/design.md](design.md) and [docs/adr](adr). In short: DuckDB is used fo
 
 ## Complexity
 
-With N journal lines, A accounts, P periods and I open invoices, the planned costs are: staging is planned to be a scan, O(N). The entry totals are planned as one hash aggregate, O(N). The trial balance is built as one aggregate plus a window sum over a grid of accounts and months, O(A P log P) per the sort, not measured, and open items at each month end are planned to cost O(I P) with a range join against the date dimension. These are planned costs, not measured ones.
+With N journal lines, A accounts, P periods and I open invoices, the planned costs are: staging is planned to be a scan, O(N). The entry totals are planned as one hash aggregate, O(N). The trial balance is built as one aggregate plus a window sum over a grid of accounts and months, O(A P log P) per the sort, not measured, and the open item facts and aging reports are built as projections and one hash aggregate over I open item rows, O(I + 6 P), not measured (ADR 0009). The costs above are not measured.
 
 ## Benchmark
 

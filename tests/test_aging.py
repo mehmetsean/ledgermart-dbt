@@ -20,9 +20,10 @@ BUCKETS = {
     "OVER_90",
     "NO_DUE_DATE",
 }
-KINDS = [
-    ("ar", "AR_CONTROL", "ar_receipts", "receipt_date"),
-    ("ap", "AP_CONTROL", "ap_payments", "payment_date"),
+SIDES = ["ar", "ap"]
+SETTLEMENTS = [
+    ("ar", "ar_receipts", "receipt_date"),
+    ("ap", "ap_payments", "payment_date"),
 ]
 
 
@@ -31,15 +32,15 @@ def test_aging_models_and_tests_pass_on_clean_data(built: dict[str, Path]) -> No
     assert failed(results) == []
     for name in (AR_TIE, AP_TIE, AR_REPORT, AP_REPORT):
         assert results[name] == "pass"
-    for kind, _, _, _ in KINDS:
+    for kind in SIDES:
         assert results[f"fct_{kind}_open_item"] == "success"
         assert results[f"rpt_{kind}_aging"] == "success"
         assert results[f"unit:{kind}_aging_bucket_edges"] == "pass"
 
 
-@pytest.mark.parametrize(("kind", "role", "table", "column"), KINDS)
+@pytest.mark.parametrize("kind", SIDES)
 def test_open_item_fact_matches_the_intermediate_model(
-    built: dict[str, Path], kind: str, role: str, table: str, column: str
+    built: dict[str, Path], kind: str
 ) -> None:
     got = rows(
         built["db"],
@@ -54,10 +55,8 @@ def test_open_item_fact_matches_the_intermediate_model(
     assert got[0][2] == got[0][3]
 
 
-@pytest.mark.parametrize(("kind", "role", "table", "column"), KINDS)
-def test_buckets_follow_days_past_due(
-    built: dict[str, Path], kind: str, role: str, table: str, column: str
-) -> None:
+@pytest.mark.parametrize("kind", SIDES)
+def test_buckets_follow_days_past_due(built: dict[str, Path], kind: str) -> None:
     got = rows(
         built["db"],
         f"SELECT count(*), "
@@ -73,9 +72,9 @@ def test_buckets_follow_days_past_due(
     assert got[0][1] == 0
 
 
-@pytest.mark.parametrize(("kind", "role", "table", "column"), KINDS)
+@pytest.mark.parametrize("kind", SIDES)
 def test_report_has_every_bucket_at_every_month_end(
-    built: dict[str, Path], kind: str, role: str, table: str, column: str
+    built: dict[str, Path], kind: str
 ) -> None:
     got = rows(
         built["db"],
@@ -90,10 +89,8 @@ def test_report_has_every_bucket_at_every_month_end(
     assert {name for (name,) in names} == BUCKETS
 
 
-@pytest.mark.parametrize(("kind", "role", "table", "column"), KINDS)
-def test_report_counts_match_the_fact(
-    built: dict[str, Path], kind: str, role: str, table: str, column: str
-) -> None:
+@pytest.mark.parametrize("kind", SIDES)
+def test_report_counts_match_the_fact(built: dict[str, Path], kind: str) -> None:
     got = rows(
         built["db"],
         f"SELECT (SELECT sum(invoice_count) FROM rpt_{kind}_aging), "
@@ -103,9 +100,9 @@ def test_report_counts_match_the_fact(
     assert whole(got[0][1]) > 0
 
 
-@pytest.mark.parametrize(("kind", "role", "table", "column"), KINDS)
+@pytest.mark.parametrize(("kind", "table", "column"), SETTLEMENTS)
 def test_planted_missing_settlement_fails_only_the_control_tie(
-    fresh: Path, tmp_path: Path, kind: str, role: str, table: str, column: str
+    fresh: Path, tmp_path: Path, kind: str, table: str, column: str
 ) -> None:
     con = duckdb.connect(str(fresh))
     con.execute(
@@ -118,9 +115,9 @@ def test_planted_missing_settlement_fails_only_the_control_tie(
     assert failed(results) == [f"assert_{kind}_open_items_tie_to_control_account"]
 
 
-@pytest.mark.parametrize(("kind", "role", "table", "column"), KINDS)
+@pytest.mark.parametrize("kind", SIDES)
 def test_planted_bigger_invoice_fails_the_control_tie_but_not_the_report_tie(
-    fresh: Path, tmp_path: Path, kind: str, role: str, table: str, column: str
+    fresh: Path, tmp_path: Path, kind: str
 ) -> None:
     con = duckdb.connect(str(fresh))
     con.execute(
@@ -130,18 +127,12 @@ def test_planted_bigger_invoice_fails_the_control_tie_but_not_the_report_tie(
     con.close()
     assert run_dbt("run", fresh, tmp_path)["exit"] == "0"
     results = run_dbt("test --select test_type:singular", fresh, tmp_path)
-    assert f"assert_{kind}_open_items_tie_to_control_account" in failed(results)
-    assert f"assert_{kind}_aging_ties_to_open_items" not in failed(results)
+    assert failed(results) == [f"assert_{kind}_open_items_tie_to_control_account"]
 
 
-@pytest.mark.parametrize(("kind", "role", "table", "column"), KINDS)
+@pytest.mark.parametrize("kind", SIDES)
 def test_fact_off_by_one_cent_fails_both_ties(
-    built: dict[str, Path],
-    tmp_path: Path,
-    kind: str,
-    role: str,
-    table: str,
-    column: str,
+    built: dict[str, Path], tmp_path: Path, kind: str
 ) -> None:
     results = broken_run(
         built,
@@ -158,14 +149,9 @@ def test_fact_off_by_one_cent_fails_both_ties(
     )
 
 
-@pytest.mark.parametrize(("kind", "role", "table", "column"), KINDS)
+@pytest.mark.parametrize("kind", SIDES)
 def test_report_with_zero_amounts_fails_only_the_report_tie(
-    built: dict[str, Path],
-    tmp_path: Path,
-    kind: str,
-    role: str,
-    table: str,
-    column: str,
+    built: dict[str, Path], tmp_path: Path, kind: str
 ) -> None:
     results = broken_run(
         built,
@@ -177,16 +163,19 @@ def test_report_with_zero_amounts_fails_only_the_report_tie(
     assert failed(results) == [f"assert_{kind}_aging_ties_to_open_items"]
 
 
+@pytest.mark.parametrize("edge", [0, 30, 60, 90])
 def test_bucket_edge_change_breaks_the_unit_tests(
-    built: dict[str, Path], tmp_path: Path
+    built: dict[str, Path], tmp_path: Path, edge: int
 ) -> None:
     project = copy_project(tmp_path / "project")
-    for kind in ("ar", "ap"):
+    for kind in SIDES:
         model = project / "models" / "marts" / f"fct_{kind}_open_item.sql"
         text = model.read_text(encoding="utf-8")
-        old = "month_end - due_date <= 30 then"
-        assert old in text
-        model.write_text(text.replace(old, "month_end - due_date < 30 then"), "utf-8")
+        old = f"month_end - due_date <= {edge} then"
+        assert text.count(old) == 1
+        model.write_text(
+            text.replace(old, f"month_end - due_date < {edge} then"), "utf-8"
+        )
     results = run_dbt("test --select test_type:unit", built["db"], tmp_path, project)
     assert results["exit"] != "0"
     assert failed(results) == [

@@ -128,54 +128,67 @@ def test_roles_are_codes_or_null(built: dict[str, Path]) -> None:
     assert nulls is not None and nulls[0] > 0
 
 
+AP_FACT_VENDOR = "relationships_fct_ap_open_item_vendor_id__vendor_id__ref_dim_vendor_"
+AR_FACT_CUSTOMER = (
+    "relationships_fct_ar_open_item_customer_id__customer_id__ref_dim_customer_"
+)
 BREAKS = [
     (
         "INSERT INTO raw.chart_of_accounts SELECT * FROM raw.chart_of_accounts "
         "WHERE account_id = (SELECT min(account_id) FROM raw.chart_of_accounts)",
         "unique_stg_chart_of_accounts_account_id",
+        None,
     ),
     (
         "UPDATE raw.journal_lines SET account_id = '9999' WHERE line_id = "
         "(SELECT min(line_id) FROM raw.journal_lines)",
-        "relationships_stg_journal_lines_account_id",
+        "relationships_stg_journal_lines_account_id__account_id__ref_stg_chart_of_accounts_",
+        None,
     ),
     (
         "UPDATE raw.ap_invoices SET vendor_id = 'V-9999' WHERE invoice_id = "
         "(SELECT min(invoice_id) FROM raw.ap_invoices)",
-        "relationships_stg_ap_invoices_vendor_id",
+        "relationships_stg_ap_invoices_vendor_id__vendor_id__ref_stg_vendors_",
+        AP_FACT_VENDOR,
+    ),
+    (
+        "UPDATE raw.ar_invoices SET customer_id = 'C-9999' WHERE invoice_id = "
+        "(SELECT min(invoice_id) FROM raw.ar_invoices)",
+        "relationships_stg_ar_invoices_customer_id__customer_id__ref_stg_customers_",
+        AR_FACT_CUSTOMER,
     ),
     (
         "UPDATE raw.chart_of_accounts SET account_type = 'BOGUS' "
         "WHERE account_id = (SELECT min(account_id) FROM raw.chart_of_accounts)",
-        "accepted_values_stg_chart_of_accounts_account_type",
+        "accepted_values_stg_chart_of_accounts_account_type__ASSET__LIABILITY__EQUITY__REVENUE__EXPENSE",
+        None,
     ),
     (
         "UPDATE raw.customers SET customer_name = NULL WHERE customer_id = "
         "(SELECT min(customer_id) FROM raw.customers)",
         "not_null_stg_customers_customer_name",
+        None,
     ),
     (
         "INSERT INTO raw.reconciling_items SELECT * FROM raw.reconciling_items "
         "WHERE ref_id = (SELECT min(ref_id) FROM raw.reconciling_items)",
         "unique_combination_stg_reconciling_items_month_end__ref_id",
+        None,
     ),
 ]
 
 
-@pytest.mark.parametrize(("sql", "expected"), BREAKS)
+@pytest.mark.parametrize(("sql", "expected", "extra"), BREAKS)
 def test_planted_break_fails_the_matching_test(
-    fresh: Path, tmp_path: Path, sql: str, expected: str
+    fresh: Path, tmp_path: Path, sql: str, expected: str, extra: str | None
 ) -> None:
     con = duckdb.connect(str(fresh))
     con.execute(sql)
     con.close()
     results = run_dbt("build", fresh, tmp_path)
     assert results["exit"] != "0"
-    bad = failed(results)
-    assert bad
-    allowed = (expected, "relationships_fct_ap_open_item_vendor_id")
-    assert all(name.startswith(allowed) for name in bad), bad
-    assert any(name.startswith(expected) for name in bad), bad
+    want = {expected} if extra is None else {expected, extra}
+    assert set(failed(results)) == want
 
 
 def test_freshness_passes_for_new_load_and_errors_for_old(

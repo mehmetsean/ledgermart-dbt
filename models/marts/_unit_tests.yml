@@ -512,7 +512,7 @@ unit_tests:
         - {invoice_id: "I11", days_past_due: 60, aging_bucket: "DAYS_31_60", open_cents: -250}
 
   - name: ar_aging_report_sums_each_bucket
-    description: "Two invoices in DAYS_1_30 (1000 and 250) and one in OVER_90 (700) at one month end give counts 2 and 1 and amounts 1250 and 700. The four other buckets show zero. A second month end with no invoice shows zero in every bucket."
+    description: "Two invoices in DAYS_1_30 (1000 and 250), an overpaid invoice in DAYS_1_30 (negative 300) and one in OVER_90 (700) at one month end give counts 3 and 1 and amounts 950 and 700, so the credit balance reduces its bucket and is still counted. The four other buckets show zero. A second month end with no invoice shows zero in every bucket."
     model: rpt_ar_aging
     given:
       - input: ref('int_month_ends')
@@ -523,11 +523,12 @@ unit_tests:
         rows:
           - {month_end: "2025-01-31", invoice_id: "I1", aging_bucket: "DAYS_1_30", open_cents: 1000}
           - {month_end: "2025-01-31", invoice_id: "I2", aging_bucket: "DAYS_1_30", open_cents: 250}
+          - {month_end: "2025-01-31", invoice_id: "I4", aging_bucket: "DAYS_1_30", open_cents: -300}
           - {month_end: "2025-01-31", invoice_id: "I3", aging_bucket: "OVER_90", open_cents: 700}
     expect:
       rows:
         - {month_end: "2025-01-31", aging_bucket: "CURRENT", bucket_order: 1, invoice_count: 0, open_cents: 0}
-        - {month_end: "2025-01-31", aging_bucket: "DAYS_1_30", bucket_order: 2, invoice_count: 2, open_cents: 1250}
+        - {month_end: "2025-01-31", aging_bucket: "DAYS_1_30", bucket_order: 2, invoice_count: 3, open_cents: 950}
         - {month_end: "2025-01-31", aging_bucket: "DAYS_31_60", bucket_order: 3, invoice_count: 0, open_cents: 0}
         - {month_end: "2025-01-31", aging_bucket: "DAYS_61_90", bucket_order: 4, invoice_count: 0, open_cents: 0}
         - {month_end: "2025-01-31", aging_bucket: "OVER_90", bucket_order: 5, invoice_count: 1, open_cents: 700}
@@ -558,7 +559,7 @@ unit_tests:
         - {month_end: "2025-01-31", aging_bucket: "NO_DUE_DATE", bucket_order: 6, invoice_count: 0, open_cents: 0}
 
   - name: ap_aging_report_sums_each_bucket
-    description: "Two invoices in DAYS_1_30 (1000 and 250) and one in OVER_90 (700) at one month end give counts 2 and 1 and amounts 1250 and 700. The four other buckets show zero. A second month end with no invoice shows zero in every bucket."
+    description: "Two invoices in DAYS_1_30 (1000 and 250), an overpaid invoice in DAYS_1_30 (negative 300) and one in OVER_90 (700) at one month end give counts 3 and 1 and amounts 950 and 700, so the credit balance reduces its bucket and is still counted. The four other buckets show zero. A second month end with no invoice shows zero in every bucket."
     model: rpt_ap_aging
     given:
       - input: ref('int_month_ends')
@@ -569,11 +570,12 @@ unit_tests:
         rows:
           - {month_end: "2025-01-31", invoice_id: "I1", aging_bucket: "DAYS_1_30", open_cents: 1000}
           - {month_end: "2025-01-31", invoice_id: "I2", aging_bucket: "DAYS_1_30", open_cents: 250}
+          - {month_end: "2025-01-31", invoice_id: "I4", aging_bucket: "DAYS_1_30", open_cents: -300}
           - {month_end: "2025-01-31", invoice_id: "I3", aging_bucket: "OVER_90", open_cents: 700}
     expect:
       rows:
         - {month_end: "2025-01-31", aging_bucket: "CURRENT", bucket_order: 1, invoice_count: 0, open_cents: 0}
-        - {month_end: "2025-01-31", aging_bucket: "DAYS_1_30", bucket_order: 2, invoice_count: 2, open_cents: 1250}
+        - {month_end: "2025-01-31", aging_bucket: "DAYS_1_30", bucket_order: 2, invoice_count: 3, open_cents: 950}
         - {month_end: "2025-01-31", aging_bucket: "DAYS_31_60", bucket_order: 3, invoice_count: 0, open_cents: 0}
         - {month_end: "2025-01-31", aging_bucket: "DAYS_61_90", bucket_order: 4, invoice_count: 0, open_cents: 0}
         - {month_end: "2025-01-31", aging_bucket: "OVER_90", bucket_order: 5, invoice_count: 1, open_cents: 700}

@@ -26,6 +26,7 @@ With I open item rows over all month ends, each fact is one projection, O(I). Ea
 ## Consequences
 - Four singular tests: the AR open items equal the AR control account balance at each month end, the same for AP, and the report totals equal the fact totals for each side. The control account balance is the sum of signed journal lines with a posting date up to the month end and the role AR_CONTROL or AP_CONTROL, from `int_journal_lines_enriched`.
 - Planted break tests in tests/test_aging.py check each test: a deleted receipt or payment and a changed invoice amount in the raw data fail the control tie, and a broken copy of a fact or a report fails the tie it feeds.
-- Eight dbt unit tests hold values worked out by hand: bucket edges for each side, the report sums, an empty fact, plus an early receipt and an early payment on the intermediate models.
+- Six dbt unit tests in marts plus two in intermediate hold values worked out by hand: bucket edges for each side, the report sums with a credit balance, an empty fact for each side, plus an early receipt and an early payment on the intermediate models.
+- Bucket totals in `rpt_ar_aging` and `rpt_ap_aging` are net of credit balances: an overpaid invoice reduces its bucket, and `invoice_count` still counts it.
 - A receipt dated before its invoice is counted once the invoice exists, so a prepayment appears as a reduced open amount and not as a credit.
 - Aging is by due date. Aging by invoice date is not built.
