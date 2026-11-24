@@ -25,7 +25,12 @@ select
 from {{ ref('int_journal_lines_enriched') }} as lines
 {% if is_incremental() %}
     where lines.period >= (
-        select strftime(cast(max(existing.period) || '-01' as date) - interval 1 month, '%Y-%m')
+        select
+            strftime(
+                cast(coalesce(max(existing.period), '0000-01') || '-01' as date)
+                - interval 1 month,
+                '%Y-%m'
+            )
         from {{ this }} as existing
     )
 {% endif %}

@@ -25,6 +25,7 @@ UNIT_TESTS = [
     "date_spine_moves_to_the_next_quarter_after_31_march",
     "gl_line_full_refresh_keeps_every_period",
     "gl_line_incremental_lookback_crosses_the_year_end",
+    "gl_line_incremental_on_an_empty_table_loads_every_line",
     "gl_line_incremental_reloads_latest_period_and_one_before",
 ]
 MONTH_END_UNIT_TESTS = UNIT_TESTS[:3]

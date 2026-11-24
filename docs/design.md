@@ -1,6 +1,6 @@
 # Design
 
-Status: the raw loader, the staging views, the intermediate models the four dimensions and the general ledger line fact are built (see README). The other facts, the reports and the rest are planned. This page describes the planned design.
+Status: the raw loader, the staging views, the intermediate models, the four dimensions and the general ledger line fact are built (see README). The other facts, the reports and the rest are planned. This page describes the planned design.
 
 ## Problem
 A reader who wants to see how a ledger is modeled in dbt has to find a small project that runs without a cloud account and checks accounting rules (planned). This project is planned to be that reference, built on synthetic data.
