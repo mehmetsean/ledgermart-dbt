@@ -206,3 +206,21 @@ def test_dropped_period_fails_the_match_test_alone(
     assert run["exit"] == "0"
     results = run_dbt("test --select test_type:singular", db, tmp_path, project)
     assert failed(results) == [MATCH]
+
+
+def test_trial_balance_test_fails_when_the_opening_balance_is_off(
+    built: dict[str, Path], tmp_path: Path
+) -> None:
+    db = tmp_path / "copy.duckdb"
+    shutil.copyfile(built["db"], db)
+    project = copy_project(tmp_path / "project")
+    model = project / "models" / "marts" / "fct_trial_balance_monthly.sql"
+    text = model.read_text(encoding="utf-8")
+    old = "cast(closing_net_debit_cents - debit_cents + credit_cents as bigint)"
+    assert old in text
+    new = "cast(closing_net_debit_cents - debit_cents + credit_cents + 1 as bigint)"
+    model.write_text(text.replace(old, new), encoding="utf-8")
+    run = run_dbt("run --select fct_trial_balance_monthly", db, tmp_path, project)
+    assert run["exit"] == "0"
+    results = run_dbt("test --select test_type:singular", db, tmp_path, project)
+    assert failed(results) == [BALANCE]
