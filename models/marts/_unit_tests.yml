@@ -416,7 +416,7 @@ unit_tests:
         - {account_id: "6000", period: "2025-01", period_end: "2025-01-31", report_section: "EXPENSES", amount_cents: 250}
 
   - name: balance_sheet_adds_cumulative_net_income_to_equity
-    description: "Cash closes at 1200, a loan at 500 credit and equity at 300 credit. Revenue closes at 600 credit and an expense at 200 debit across the periods, so cumulative net income is 400 and assets 1200 equal claims 500 plus 300 plus 400."
+    description: "In January cash closes at 1200, a loan at 500 credit and equity at 300 credit, revenue at 600 credit and an expense at 200 debit, so cumulative net income is 400. In February revenue closes at 900 credit and the expense at 250 debit, so cumulative net income is 650 and the loan, equity and the new cash of 1450 still balance."
     model: rpt_balance_sheet_monthly
     given:
       - input: ref('dim_account')
@@ -433,9 +433,18 @@ unit_tests:
           - {account_id: "3000", period: "2025-01", period_end: "2025-01-31", closing_net_debit_cents: -300}
           - {account_id: "4000", period: "2025-01", period_end: "2025-01-31", closing_net_debit_cents: -600}
           - {account_id: "6000", period: "2025-01", period_end: "2025-01-31", closing_net_debit_cents: 200}
+          - {account_id: "1000", period: "2025-02", period_end: "2025-02-28", closing_net_debit_cents: 1450}
+          - {account_id: "2000", period: "2025-02", period_end: "2025-02-28", closing_net_debit_cents: -500}
+          - {account_id: "3000", period: "2025-02", period_end: "2025-02-28", closing_net_debit_cents: -300}
+          - {account_id: "4000", period: "2025-02", period_end: "2025-02-28", closing_net_debit_cents: -900}
+          - {account_id: "6000", period: "2025-02", period_end: "2025-02-28", closing_net_debit_cents: 250}
     expect:
       rows:
         - {account_id: "1000", period: "2025-01", period_end: "2025-01-31", report_section: "ASSETS", amount_cents: 1200}
         - {account_id: "2000", period: "2025-01", period_end: "2025-01-31", report_section: "LIABILITIES", amount_cents: 500}
         - {account_id: "3000", period: "2025-01", period_end: "2025-01-31", report_section: "EQUITY", amount_cents: 300}
         - {account_id: "NET_INCOME_TO_DATE", period: "2025-01", period_end: "2025-01-31", report_section: "EQUITY", amount_cents: 400}
+        - {account_id: "1000", period: "2025-02", period_end: "2025-02-28", report_section: "ASSETS", amount_cents: 1450}
+        - {account_id: "2000", period: "2025-02", period_end: "2025-02-28", report_section: "LIABILITIES", amount_cents: 500}
+        - {account_id: "3000", period: "2025-02", period_end: "2025-02-28", report_section: "EQUITY", amount_cents: 300}
+        - {account_id: "NET_INCOME_TO_DATE", period: "2025-02", period_end: "2025-02-28", report_section: "EQUITY", amount_cents: 650}

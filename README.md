@@ -1,10 +1,10 @@
 # ledgermart-dbt
 
-ledgermart-dbt is a small, runnable dbt project that models a ledger as a finance star schema on DuckDB. The input is synthetic bookkeeping data. The trial balance is built. The planned output adds an income statement, a balance sheet and AR and AP aging, with tests that encode accounting rules (every journal entry balances, assets equal liabilities plus equity, control accounts tie to open items). One command is planned to build the models, run every test and write a static docs site. No cloud account is planned to be needed.
+ledgermart-dbt is a small, runnable dbt project that models a ledger as a finance star schema on DuckDB. The input is synthetic bookkeeping data. The trial balance, the income statement and the balance sheet are built. The planned output adds AR and AP aging, with tests that encode the rest of the accounting rules (control accounts tie to open items). One command is planned to build the models, run every test and write a static docs site. No cloud account is planned to be needed.
 
 Not affiliated with dbt Labs. dbt and DuckDB are named only to say what the project runs on.
 
-Status: scaffold, raw loader, staging models, intermediate models, dimensions, the general ledger line fact and the monthly trial balance, the income statement and the balance sheet, with six singular tests. The repo holds the project config, the license, the checks and the design documents. A raw loader (scripts/load_raw.py) checks synthbiz files against their manifest before loading them to DuckDB. The dbt project has one staging view per raw table (models/staging). Intermediate tables (models/intermediate) hold signed journal lines, entry totals, open AR and AP items and a cash to bank bridge. Dimension tables (models/marts) cover dates, accounts, customers and vendors. The facts `fct_gl_line` and `fct_trial_balance_monthly` are in models/marts, and the singular tests are in tests/singular. The other facts and the reports are planned. The plan is in [docs/spec.md](docs/spec.md), the short design is in [docs/design.md](docs/design.md) and the decisions are in [docs/adr](docs/adr).
+Status: scaffold, raw loader, staging models, intermediate models, dimensions, the general ledger line fact and the monthly trial balance, the income statement and the balance sheet, with six singular tests. The repo holds the project config, the license, the checks and the design documents. A raw loader (scripts/load_raw.py) checks synthbiz files against their manifest before loading them to DuckDB. The dbt project has one staging view per raw table (models/staging). Intermediate tables (models/intermediate) hold signed journal lines, entry totals, open AR and AP items and a cash to bank bridge. Dimension tables (models/marts) cover dates, accounts, customers and vendors. The facts `fct_gl_line` and `fct_trial_balance_monthly` and the reports `rpt_income_statement_monthly` and `rpt_balance_sheet_monthly` are in models/marts, and the singular tests are in tests/singular. The other facts and the AR and AP aging reports are planned. The plan is in [docs/spec.md](docs/spec.md), the short design is in [docs/design.md](docs/design.md) and the decisions are in [docs/adr](docs/adr).
 
 ## Layout
 
@@ -14,7 +14,7 @@ flowchart LR
     stg --> int[intermediate models]
     int --> dims[dimensions]
     int --> facts[facts]
-    dims --> rpt[reports, planned]
+    dims --> rpt[reports: statements built, aging planned]
     facts --> rpt
 ```
 

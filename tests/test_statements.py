@@ -5,7 +5,7 @@ from pathlib import Path
 import duckdb
 
 from .dbt_helpers import copy_project, failed, run_dbt
-from .test_trial_balance import INCOME, SHEET, SINGULAR, rows, whole
+from .test_trial_balance import INCOME, SHEET, rows, whole
 
 INCOME_MODEL = "rpt_income_statement_monthly"
 SHEET_MODEL = "rpt_balance_sheet_monthly"
@@ -33,7 +33,6 @@ def test_statement_tests_pass_on_clean_data(built: dict[str, Path]) -> None:
         assert results[name] == "pass"
     for name in (SHEET_MODEL, INCOME_MODEL):
         assert results[name] == "success"
-    assert set(SINGULAR) >= {SHEET, INCOME}
 
 
 def test_income_statement_rows_are_the_income_accounts_by_period(
@@ -57,10 +56,17 @@ def test_income_statement_totals_match_the_journal(built: dict[str, Path]) -> No
         f"WHERE report_section = 'REVENUE'), "
         f"(SELECT sum(l.credit_cents - l.debit_cents) FROM raw.journal_lines l "
         f"JOIN dim_account a ON a.account_id = l.account_id "
-        f"WHERE a.account_type = 'REVENUE')",
+        f"WHERE a.account_type = 'REVENUE'), "
+        f"(SELECT sum(amount_cents) FROM {INCOME_MODEL} "
+        f"WHERE report_section = 'EXPENSES'), "
+        f"(SELECT sum(l.debit_cents - l.credit_cents) FROM raw.journal_lines l "
+        f"JOIN dim_account a ON a.account_id = l.account_id "
+        f"WHERE a.account_type = 'EXPENSE')",
     )
     assert got[0][0] == got[0][1]
+    assert got[0][2] == got[0][3]
     assert got[0][0] != 0
+    assert got[0][2] != 0
 
 
 def test_balance_sheet_balances_in_every_period(built: dict[str, Path]) -> None:

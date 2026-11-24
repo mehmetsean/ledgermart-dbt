@@ -19,5 +19,6 @@ Use option 2 with long tables.
 
 ## Consequences
 - Two singular tests: assets equal liabilities plus equity in each period, and the cumulative net income of the income statement equals the `NET_INCOME_TO_DATE` row.
-- Two dbt unit tests hold values worked out by hand: signs on the income statement, and the equity row on the balance sheet.
+- Two dbt unit tests hold values worked out by hand: signs on the income statement, and the equity row over two months on the balance sheet.
+- The balance sheet treats every account that is not an asset as credit natural. The chart has five account types and no contra accounts, so a chart with contra accounts would need a different rule.
 - Both reports keep the grain account by period, so a wide layout is a presentation step and not part of the models.
