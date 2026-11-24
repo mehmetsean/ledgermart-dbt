@@ -230,7 +230,7 @@ def test_failed_reload_keeps_old_rows(tmp_path: Path) -> None:
     source, db = make(tmp_path)
     load_raw(source, db)
     set_lines(source, HEAD + "L9,2025-01-01,1000,1.5,0,x\n")
-    with pytest.raises(LoaderError, match="could not load lines"):
+    with pytest.raises(LoaderError, match="not an integer in lines.debit_cents"):
         load_raw(source, db)
     assert query(db, "select sum(debit_cents) from raw.lines") == [(12550,)]
 
@@ -242,18 +242,25 @@ def test_negative_integer_is_accepted(tmp_path: Path) -> None:
     assert query(db, "select debit_cents from raw.lines") == [(-5,)]
 
 
-@pytest.mark.parametrize("bad", ["+5", " 5", "99999999999999999999"])
+@pytest.mark.parametrize("bad", ["+5", " 5"])
 def test_bad_integer_fails(tmp_path: Path, bad: str) -> None:
     source, db = make(tmp_path)
     set_lines(source, HEAD + f"L9,2025-01-01,1000,{bad},0,x\n")
-    with pytest.raises(LoaderError, match="could not load lines"):
+    with pytest.raises(LoaderError, match="not an integer in lines.debit_cents"):
+        load_raw(source, db)
+
+
+def test_overflow_integer_fails(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    set_lines(source, HEAD + "L9,2025-01-01,1000,99999999999999999999,0,x\n")
+    with pytest.raises(LoaderError, match="to INT64"):
         load_raw(source, db)
 
 
 def test_invalid_date_fails(tmp_path: Path) -> None:
     source, db = make(tmp_path)
     set_lines(source, HEAD + "L9,2025-13-45,1000,1,0,x\n")
-    with pytest.raises(LoaderError, match="could not load lines"):
+    with pytest.raises(LoaderError, match="date field value out of range"):
         load_raw(source, db)
 
 
@@ -273,7 +280,7 @@ def test_duplicate_ids_load_as_is(tmp_path: Path) -> None:
 def test_short_row_fails(tmp_path: Path) -> None:
     source, db = make(tmp_path)
     set_lines(source, HEAD + "L9,2025-01-01\n")
-    with pytest.raises(LoaderError, match="could not load lines"):
+    with pytest.raises(LoaderError, match="could not load lines: Binder Error"):
         load_raw(source, db)
 
 
@@ -366,4 +373,13 @@ def test_bom_header_fails(tmp_path: Path) -> None:
     source, db = make(tmp_path)
     set_lines(source, "\ufeff" + HEAD)
     with pytest.raises(LoaderError, match="header of lines.csv does not match"):
+        load_raw(source, db)
+
+
+def test_column_without_name_fails(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    schema = json.loads((source / "schema.json").read_text())
+    del schema["tables"]["lines"]["columns"][1]["name"]
+    (source / "schema.json").write_text(json.dumps(schema))
+    with pytest.raises(LoaderError, match="schema.json is missing 'name'"):
         load_raw(source, db)

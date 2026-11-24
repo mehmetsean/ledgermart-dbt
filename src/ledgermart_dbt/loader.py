@@ -30,7 +30,7 @@ def read_json(path: Path) -> dict[str, Any]:
     if not path.is_file():
         raise LoaderError(f"missing file {path.name}")
     try:
-        data: Any = json.loads(path.read_text())
+        data: Any = json.loads(path.read_text(encoding="utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as error:
         raise LoaderError(f"{path.name} is not valid JSON") from error
     if not isinstance(data, dict):
