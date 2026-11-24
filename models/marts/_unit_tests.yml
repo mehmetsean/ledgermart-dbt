@@ -319,3 +319,79 @@ unit_tests:
       rows:
         - {line_id: "L1", period: "2020-03"}
         - {line_id: "L2", period: "2025-01"}
+
+  - name: trial_balance_rolls_opening_to_closing_for_two_accounts
+    description: "Cash has debits of 1000 and credits of 100 in January, so it closes at 900 and opens February at 900. Revenue mirrors it. Closing is opening plus debits minus credits. Only the month end day of dim_date makes a row."
+    model: fct_trial_balance_monthly
+    given:
+      - input: ref('dim_date')
+        rows:
+          - {period: "2025-01", month_end: "2025-01-31", is_month_end: false}
+          - {period: "2025-01", month_end: "2025-01-31", is_month_end: true}
+          - {period: "2025-02", month_end: "2025-02-28", is_month_end: false}
+          - {period: "2025-02", month_end: "2025-02-28", is_month_end: true}
+      - input: ref('dim_account')
+        rows:
+          - {account_id: "1000"}
+          - {account_id: "4000"}
+      - input: ref('fct_gl_line')
+        rows:
+          - {account_id: "1000", period: "2025-01", debit_cents: 700, credit_cents: 0}
+          - {account_id: "1000", period: "2025-01", debit_cents: 300, credit_cents: 0}
+          - {account_id: "1000", period: "2025-01", debit_cents: 0, credit_cents: 100}
+          - {account_id: "4000", period: "2025-01", debit_cents: 0, credit_cents: 1000}
+          - {account_id: "4000", period: "2025-01", debit_cents: 100, credit_cents: 0}
+          - {account_id: "1000", period: "2025-02", debit_cents: 0, credit_cents: 200}
+          - {account_id: "4000", period: "2025-02", debit_cents: 200, credit_cents: 0}
+    expect:
+      rows:
+        - {account_id: "1000", period: "2025-01", period_end: "2025-01-31", opening_net_debit_cents: 0, debit_cents: 1000, credit_cents: 100, closing_net_debit_cents: 900}
+        - {account_id: "1000", period: "2025-02", period_end: "2025-02-28", opening_net_debit_cents: 900, debit_cents: 0, credit_cents: 200, closing_net_debit_cents: 700}
+        - {account_id: "4000", period: "2025-01", period_end: "2025-01-31", opening_net_debit_cents: 0, debit_cents: 100, credit_cents: 1000, closing_net_debit_cents: -900}
+        - {account_id: "4000", period: "2025-02", period_end: "2025-02-28", opening_net_debit_cents: -900, debit_cents: 200, credit_cents: 0, closing_net_debit_cents: -700}
+
+  - name: trial_balance_carries_the_balance_through_a_quiet_period
+    description: "Cash has a debit of 500 in January and a credit of 200 in March and nothing in February. February still has a row that opens and closes at 500. An account with no lines has a zero row in every period."
+    model: fct_trial_balance_monthly
+    given:
+      - input: ref('dim_date')
+        rows:
+          - {period: "2025-01", month_end: "2025-01-31", is_month_end: true}
+          - {period: "2025-02", month_end: "2025-02-28", is_month_end: true}
+          - {period: "2025-03", month_end: "2025-03-31", is_month_end: true}
+      - input: ref('dim_account')
+        rows:
+          - {account_id: "1000"}
+          - {account_id: "2000"}
+      - input: ref('fct_gl_line')
+        rows:
+          - {account_id: "1000", period: "2025-01", debit_cents: 500, credit_cents: 0}
+          - {account_id: "1000", period: "2025-03", debit_cents: 0, credit_cents: 200}
+    expect:
+      rows:
+        - {account_id: "1000", period: "2025-01", period_end: "2025-01-31", opening_net_debit_cents: 0, debit_cents: 500, credit_cents: 0, closing_net_debit_cents: 500}
+        - {account_id: "1000", period: "2025-02", period_end: "2025-02-28", opening_net_debit_cents: 500, debit_cents: 0, credit_cents: 0, closing_net_debit_cents: 500}
+        - {account_id: "1000", period: "2025-03", period_end: "2025-03-31", opening_net_debit_cents: 500, debit_cents: 0, credit_cents: 200, closing_net_debit_cents: 300}
+        - {account_id: "2000", period: "2025-01", period_end: "2025-01-31", opening_net_debit_cents: 0, debit_cents: 0, credit_cents: 0, closing_net_debit_cents: 0}
+        - {account_id: "2000", period: "2025-02", period_end: "2025-02-28", opening_net_debit_cents: 0, debit_cents: 0, credit_cents: 0, closing_net_debit_cents: 0}
+        - {account_id: "2000", period: "2025-03", period_end: "2025-03-31", opening_net_debit_cents: 0, debit_cents: 0, credit_cents: 0, closing_net_debit_cents: 0}
+
+  - name: trial_balance_uses_the_period_label_across_the_year_end
+    description: "A line posted on 3 January 2025 with the period label 2024-12 counts in December 2024, and January 2025 opens with it."
+    model: fct_trial_balance_monthly
+    given:
+      - input: ref('dim_date')
+        rows:
+          - {period: "2024-12", month_end: "2024-12-31", is_month_end: true}
+          - {period: "2025-01", month_end: "2025-01-31", is_month_end: true}
+      - input: ref('dim_account')
+        rows:
+          - {account_id: "1000"}
+      - input: ref('fct_gl_line')
+        rows:
+          - {account_id: "1000", period: "2024-12", posting_date: "2025-01-03", debit_cents: 100, credit_cents: 0}
+          - {account_id: "1000", period: "2025-01", posting_date: "2025-01-20", debit_cents: 0, credit_cents: 100}
+    expect:
+      rows:
+        - {account_id: "1000", period: "2024-12", period_end: "2024-12-31", opening_net_debit_cents: 0, debit_cents: 100, credit_cents: 0, closing_net_debit_cents: 100}
+        - {account_id: "1000", period: "2025-01", period_end: "2025-01-31", opening_net_debit_cents: 100, debit_cents: 0, credit_cents: 100, closing_net_debit_cents: 0}

@@ -98,5 +98,6 @@ def copy_project(target: Path) -> Path:
     target.mkdir(parents=True, exist_ok=True)
     for name in ("models", "macros"):
         shutil.copytree(ROOT / name, target / name)
+    shutil.copytree(ROOT / "tests" / "singular", target / "tests" / "singular")
     shutil.copy(ROOT / "dbt_project.yml", target / "dbt_project.yml")
     return target

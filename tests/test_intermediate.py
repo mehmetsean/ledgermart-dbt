@@ -225,7 +225,7 @@ def test_unbalanced_entry_shows_in_entry_totals(fresh: Path, tmp_path: Path) -> 
         "UPDATE raw.journal_lines SET debit_cents = debit_cents + 7 "
         "WHERE line_id = 'JL-0000139'",
     )
-    assert failed(results) == []
+    assert failed(results) == ["assert_every_entry_balances"]
     got = rows(
         fresh,
         "SELECT je_id, difference_cents FROM int_entry_totals "

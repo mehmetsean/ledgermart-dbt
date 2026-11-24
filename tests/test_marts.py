@@ -17,7 +17,7 @@ from .dbt_helpers import (
 )
 
 DIMENSIONS = ["dim_account", "dim_customer", "dim_date", "dim_vendor"]
-FACTS = ["fct_gl_line"]
+FACTS = ["fct_gl_line", "fct_trial_balance_monthly"]
 UNIT_TESTS = [
     "date_spine_covers_leap_february_and_flags_the_29th",
     "date_spine_covers_the_period_label_of_a_close_window_line",
@@ -27,6 +27,9 @@ UNIT_TESTS = [
     "gl_line_incremental_lookback_crosses_the_year_end",
     "gl_line_incremental_on_an_empty_table_loads_every_line",
     "gl_line_incremental_reloads_latest_period_and_one_before",
+    "trial_balance_carries_the_balance_through_a_quiet_period",
+    "trial_balance_rolls_opening_to_closing_for_two_accounts",
+    "trial_balance_uses_the_period_label_across_the_year_end",
 ]
 MONTH_END_UNIT_TESTS = UNIT_TESTS[:3]
 MART_TESTS = [
@@ -67,8 +70,18 @@ MART_TESTS = [
     "not_null_fct_gl_line_period_end",
     "not_null_fct_gl_line_posting_date",
     "not_null_fct_gl_line_signed_amount_cents",
+    "not_null_fct_trial_balance_monthly_account_id",
+    "not_null_fct_trial_balance_monthly_closing_net_debit_cents",
+    "not_null_fct_trial_balance_monthly_credit_cents",
+    "not_null_fct_trial_balance_monthly_debit_cents",
+    "not_null_fct_trial_balance_monthly_opening_net_debit_cents",
+    "not_null_fct_trial_balance_monthly_period",
+    "not_null_fct_trial_balance_monthly_period_end",
     "relationships_fct_gl_line_account_id__account_id__ref_dim_account_",
     "relationships_fct_gl_line_posting_date__date_day__ref_dim_date_",
+    "relationships_fct_trial_balance_monthly_account_id__account_id__ref_dim_account_",
+    "relationships_fct_trial_balance_monthly_period_end__month_end__ref_dim_date_",
+    "unique_combination_fct_trial_balance_monthly_account_id__period",
     "unique_dim_account_account_id",
     "unique_dim_customer_customer_id",
     "unique_dim_date_date_day",
@@ -113,7 +126,7 @@ def test_every_mart_has_an_enforced_contract_and_typed_columns(
     for name in DIMENSIONS + FACTS:
         node = manifest["nodes"][f"model.ledgermart.{name}"]
         assert node["config"]["contract"]["enforced"] is True
-        want = "incremental" if name in FACTS else "table"
+        want = "incremental" if name == "fct_gl_line" else "table"
         assert node["config"]["materialized"] == want
         assert node["columns"]
         for column in node["columns"].values():

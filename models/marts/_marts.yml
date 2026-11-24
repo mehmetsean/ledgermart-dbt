@@ -238,3 +238,57 @@ models:
       - name: source_id
         description: "Id of the source document."
         data_type: varchar
+
+  - name: fct_trial_balance_monthly
+    description: "One row per account and period, for every account in dim_account and every month of dim_date. Period basis: rows group by the period label of the journal line, and period_end is the month end of that label (ADR 0005, ADR 0007). Balances are net debit, so a debit balance is positive and a credit balance is negative. The opening balance is the sum of all earlier periods since the first journal month, with no year end close. Lines with an account that is not in dim_account are not in this table. Money stays in integer cents. Synthetic data."
+    config:
+      contract:
+        enforced: true
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [account_id, period]
+    columns:
+      - name: account_id
+        description: "Account number."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_account')
+                field: account_id
+      - name: period
+        description: "Accounting period label, YYYY-MM."
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: period_end
+        description: "Month end of the period. Joins to dim_date on month_end."
+        data_type: date
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: month_end
+      - name: opening_net_debit_cents
+        description: "Debits minus credits of all earlier periods, in cents. Zero in the first period."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: debit_cents
+        description: "Sum of the debits of the period, in cents."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: credit_cents
+        description: "Sum of the credits of the period, in cents."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: closing_net_debit_cents
+        description: "Opening plus debits minus credits, in cents."
+        data_type: bigint
+        data_tests:
+          - not_null
