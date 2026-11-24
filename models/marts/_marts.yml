@@ -600,3 +600,50 @@ models:
         data_type: bigint
         data_tests:
           - not_null
+
+  - name: fct_cash_bridge_monthly
+    description: "One row per month end comparing GL cash with the bank balance plus the reconciling items, built on int_cash_bank_bridge, so dates compare by posting date (ADR 0005). ties_to_bank is true when the difference is zero (ADR 0010). A singular test checks that GL cash equals the bank balance plus the reconciling items and equals the trial balance closing of the CASH accounts. Money stays in integer cents. Synthetic data."
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: month_end
+        description: "Month end the balance is taken at."
+        data_type: date
+        data_tests:
+          - not_null
+          - unique
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: month_end
+      - name: gl_cash_cents
+        description: "GL balance of the CASH accounts at the month end, by posting date, in cents."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: bank_balance_cents
+        description: "Sum of bank transactions dated on or before the month end, in cents."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: reconciling_item_count
+        description: "Number of reconciling items listed for the month end."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: reconciling_cents
+        description: "Sum of the reconciling items for the month end, in cents."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: difference_cents
+        description: "GL cash minus bank balance minus reconciling items, in cents."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: ties_to_bank
+        description: "True when difference_cents is zero."
+        data_type: boolean
+        data_tests:
+          - not_null

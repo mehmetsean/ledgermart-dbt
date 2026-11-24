@@ -604,3 +604,29 @@ unit_tests:
         - {month_end: "2025-01-31", aging_bucket: "DAYS_61_90", bucket_order: 4, invoice_count: 0, open_cents: 0}
         - {month_end: "2025-01-31", aging_bucket: "OVER_90", bucket_order: 5, invoice_count: 0, open_cents: 0}
         - {month_end: "2025-01-31", aging_bucket: "NO_DUE_DATE", bucket_order: 6, invoice_count: 0, open_cents: 0}
+
+  - name: cash_bridge_fact_flags_a_tie_and_a_one_cent_break
+    description: "Month end one has a difference of 0 and ties. Month end two has a difference of 1 cent and does not. The counts and the cents pass through unchanged."
+    model: fct_cash_bridge_monthly
+    given:
+      - input: ref('int_cash_bank_bridge')
+        rows:
+          - {month_end: "2025-01-31", gl_cash_cents: 900, bank_balance_cents: 1000, reconciling_item_count: 1, reconciling_cents: -100, difference_cents: 0}
+          - {month_end: "2025-02-28", gl_cash_cents: 901, bank_balance_cents: 900, reconciling_item_count: 0, reconciling_cents: 0, difference_cents: 1}
+    expect:
+      rows:
+        - {month_end: "2025-01-31", gl_cash_cents: 900, bank_balance_cents: 1000, reconciling_item_count: 1, reconciling_cents: -100, difference_cents: 0, ties_to_bank: true}
+        - {month_end: "2025-02-28", gl_cash_cents: 901, bank_balance_cents: 900, reconciling_item_count: 0, reconciling_cents: 0, difference_cents: 1, ties_to_bank: false}
+
+  - name: cash_bridge_fact_flags_a_negative_one_cent_break
+    description: "A difference of minus 1 cent does not tie. A difference of 0 with no reconciling items ties."
+    model: fct_cash_bridge_monthly
+    given:
+      - input: ref('int_cash_bank_bridge')
+        rows:
+          - {month_end: "2025-01-31", gl_cash_cents: 500, bank_balance_cents: 500, reconciling_item_count: 0, reconciling_cents: 0, difference_cents: 0}
+          - {month_end: "2025-02-28", gl_cash_cents: 499, bank_balance_cents: 500, reconciling_item_count: 0, reconciling_cents: 0, difference_cents: -1}
+    expect:
+      rows:
+        - {month_end: "2025-01-31", gl_cash_cents: 500, bank_balance_cents: 500, reconciling_item_count: 0, reconciling_cents: 0, difference_cents: 0, ties_to_bank: true}
+        - {month_end: "2025-02-28", gl_cash_cents: 499, bank_balance_cents: 500, reconciling_item_count: 0, reconciling_cents: 0, difference_cents: -1, ties_to_bank: false}
