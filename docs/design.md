@@ -11,7 +11,7 @@ A reader who wants to see how a ledger is modeled in dbt has to find a small pro
 - It is planned to be small enough to read in a short session.
 
 ## Planned layers
-1. Raw tables loaded by a small Python script, planned to add a load time and a source hash to every row.
+1. Raw tables loaded by a small Python script (scripts/load_raw.py), which adds a load time and a source hash to every row.
 2. Staging views, one per source table, no joins.
 3. Intermediate models for shared logic: signed amounts, entry totals, open items, cash bridge.
 4. Marts: dimensions, facts at journal line grain and account by period grain, and report models.

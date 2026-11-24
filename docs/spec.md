@@ -16,7 +16,7 @@ A reader who wants to see how a ledger is modeled in dbt (chart of accounts, jou
 
 Stack: dbt-core, dbt-duckdb, sqlfluff, pre-commit, pytest and a pinned commit of synthbiz (see DATA.md). Python 3.11 or newer is planned, and tests are planned to run only on the local Python version.
 
-Planned input. Synthetic CSV tables for a chart of accounts, journal lines, vendors, customers, AP invoices and payments, AR invoices and receipts, bank transactions and reconciling items, plus a labels file of planted anomalies. A loader script is planned to write them to a raw schema with load time and source hash columns. The labels file is planned to be used only by tests that prove the data quality checks see planted problems. It is planned never to feed a mart.
+Planned input. Synthetic CSV tables for a chart of accounts, journal lines, vendors, customers, AP invoices and payments, AR invoices and receipts, bank transactions and reconciling items, plus a labels file of planted anomalies. A loader script (scripts/load_raw.py) writes them to a raw schema with load time and source hash columns. The labels file is planned to be used only by tests that prove the data quality checks see planted problems. It is planned never to feed a mart.
 
 Planned layers.
 

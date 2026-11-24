@@ -18,7 +18,7 @@ flowchart LR
     facts --> rpt
 ```
 
-This diagram shows the planned layers. None of them exist yet.
+This diagram shows the planned layers. Only the raw layer exists, built by scripts/load_raw.py.
 
 ## Check it
 

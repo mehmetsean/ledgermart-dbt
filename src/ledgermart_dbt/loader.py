@@ -146,8 +146,8 @@ def load_raw(
         con = duckdb.connect(str(db_path))
     except duckdb.Error as error:
         raise LoaderError(f"could not open database: {error}") from error
+    con.execute("BEGIN")
     try:
-        con.execute("BEGIN")
         con.execute("CREATE SCHEMA IF NOT EXISTS raw")
         for table, spec in schema["tables"].items():
             csv_path = str(source_dir / f"{table}.csv")
