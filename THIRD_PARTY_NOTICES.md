@@ -14,7 +14,8 @@ The optional dbt extra installs dbt-core and dbt-duckdb. Dev tools (pytest, pyte
 - mypy: MIT
 - sqlfluff: MIT
 - pre-commit: MIT
-- hatchling 1.33.0: MIT (build backend; license checked on the hatch project repository with `gh api repos/pypa/hatch/license --jq .license.spdx_id`)
+
+hatchling 1.33.0 is the build backend and is not installed in the check environment. Its license is MIT. Check: `gh api repos/pypa/hatch/license --jq .license.spdx_id` prints MIT.
 
 synthbiz, pinned to commit e60de62 (own repo, all rights reserved), is a dev dependency that generates the input data. Check the license: `gh api "repos/mehmetsean/synthbiz/contents/LICENSE?ref=e60de623bba11135dac1794a8e883bcc9b02face" --jq .content | base64 -d | head -1` prints the copyright line.
 
