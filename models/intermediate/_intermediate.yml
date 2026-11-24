@@ -9,6 +9,10 @@ models:
         data_tests:
           - unique
           - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
 
   - name: int_journal_lines_enriched
     description: "One row per journal line with its account attributes and a signed amount. Lines with an unknown account are kept, with null account columns and a null signed amount. Period end comes from the period label, not from the posting date. Money stays in integer cents. Synthetic data."
@@ -28,6 +32,10 @@ models:
         description: "Posting date of the line."
         data_tests:
           - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
       - name: period
         description: "Accounting period label, YYYY-MM. It can differ from the month of the posting date."
         data_tests:
@@ -36,12 +44,21 @@ models:
         description: "Last day of the month named by the period label."
         data_tests:
           - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
       - name: posting_month_end
         description: "Last day of the month of the posting date."
         data_tests:
           - not_null
       - name: account_id
         description: "Account number."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_account')
+                field: account_id
       - name: account_name
         description: "Account name. Null when the account is unknown."
       - name: account_type
@@ -188,6 +205,10 @@ models:
         data_tests:
           - unique
           - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
       - name: gl_cash_cents
         description: "GL balance of cash accounts at the month end, by posting date, in cents."
         data_tests:
