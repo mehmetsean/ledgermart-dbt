@@ -170,6 +170,42 @@ unit_tests:
       rows:
         - {month_end: "2025-01-31", invoice_id: "I1", invoice_cents: 1000, payment_cents: 1100, open_cents: -100}
 
+  - name: ar_early_receipt_counts_once_the_invoice_exists
+    description: "A receipt of 300 dated 20 January, before the invoice date of 5 February, is not in the January month end because the invoice is not there yet. At the February month end the invoice shows with the early amount taken off, so the open amount is 700."
+    model: int_ar_open_items
+    given:
+      - input: ref('int_month_ends')
+        rows:
+          - {month_end: "2025-01-31"}
+          - {month_end: "2025-02-28"}
+      - input: ref('stg_ar_invoices')
+        rows:
+          - {invoice_id: "I1", customer_id: "C1", invoice_date: "2025-02-05", amount_cents: 1000}
+      - input: ref('stg_ar_receipts')
+        rows:
+          - {receipt_id: "S1", invoice_id: "I1", receipt_date: "2025-01-20", amount_cents: 300}
+    expect:
+      rows:
+        - {month_end: "2025-02-28", invoice_id: "I1", invoice_cents: 1000, receipt_cents: 300, open_cents: 700}
+
+  - name: ap_early_payment_counts_once_the_invoice_exists
+    description: "A payment of 300 dated 20 January, before the invoice date of 5 February, is not in the January month end because the invoice is not there yet. At the February month end the invoice shows with the early amount taken off, so the open amount is 700."
+    model: int_ap_open_items
+    given:
+      - input: ref('int_month_ends')
+        rows:
+          - {month_end: "2025-01-31"}
+          - {month_end: "2025-02-28"}
+      - input: ref('stg_ap_invoices')
+        rows:
+          - {invoice_id: "I1", vendor_id: "V1", invoice_date: "2025-02-05", amount_cents: 1000}
+      - input: ref('stg_ap_payments')
+        rows:
+          - {payment_id: "S1", invoice_id: "I1", payment_date: "2025-01-20", amount_cents: 300}
+    expect:
+      rows:
+        - {month_end: "2025-02-28", invoice_id: "I1", invoice_cents: 1000, payment_cents: 300, open_cents: 700}
+
   - name: cash_bridge_ties_bank_plus_reconciling_items
     description: "GL cash of 900 equals bank 1000 plus an outstanding payment of minus 100."
     model: int_cash_bank_bridge
