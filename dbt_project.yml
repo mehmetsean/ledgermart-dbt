@@ -10,6 +10,8 @@ models:
   ledgermart:
     staging:
       +materialized: view
+    intermediate:
+      +materialized: table
 
 flags:
   send_anonymous_usage_stats: false
