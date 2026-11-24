@@ -31,7 +31,7 @@ def read_json(path: Path) -> dict[str, Any]:
         raise LoaderError(f"missing file {path.name}")
     try:
         data: Any = json.loads(path.read_text())
-    except json.JSONDecodeError as error:
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
         raise LoaderError(f"{path.name} is not valid JSON") from error
     if not isinstance(data, dict):
         raise LoaderError(f"{path.name} must hold a JSON object")
@@ -45,8 +45,11 @@ def check_name(name: str) -> str:
 
 
 def read_header(path: Path) -> list[str]:
-    with path.open(newline="") as handle:
-        return next(csv.reader(handle), [])
+    try:
+        with path.open(newline="", encoding="utf-8") as handle:
+            return next(csv.reader(handle), [])
+    except UnicodeDecodeError as error:
+        raise LoaderError(f"{path.name} is not valid UTF-8") from error
 
 
 def verify_sources(

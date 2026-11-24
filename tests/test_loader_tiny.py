@@ -230,7 +230,7 @@ def test_failed_reload_keeps_old_rows(tmp_path: Path) -> None:
     source, db = make(tmp_path)
     load_raw(source, db)
     set_lines(source, HEAD + "L9,2025-01-01,1000,1.5,0,x\n")
-    with pytest.raises(LoaderError):
+    with pytest.raises(LoaderError, match="could not load lines"):
         load_raw(source, db)
     assert query(db, "select sum(debit_cents) from raw.lines") == [(12550,)]
 
@@ -292,7 +292,7 @@ def test_table_without_columns_fails(tmp_path: Path) -> None:
     schema = json.loads((source / "schema.json").read_text())
     del schema["tables"]["lines"]["columns"]
     (source / "schema.json").write_text(json.dumps(schema))
-    with pytest.raises(LoaderError, match="schema.json is missing"):
+    with pytest.raises(LoaderError, match="schema.json is missing 'columns'"):
         load_raw(source, db)
 
 
@@ -343,3 +343,27 @@ def test_aware_loaded_at_is_converted_to_utc(tmp_path: Path) -> None:
     load_raw(source, db, loaded_at=datetime(2026, 1, 2, 3, 4, 5, tzinfo=zone))
     when = datetime(2026, 1, 2, 11, 4, 5, tzinfo=UTC).replace(tzinfo=None)
     assert query(db, "select distinct _loaded_at from raw.accounts") == [(when,)]
+
+
+def test_non_utf8_schema_fails(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    (source / "schema.json").write_bytes(b"\xff\xfe{")
+    with pytest.raises(LoaderError, match="schema.json is not valid JSON"):
+        load_raw(source, db)
+
+
+def test_non_utf8_csv_header_fails(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    (source / "lines.csv").write_bytes(b"\xff\xfe")
+    manifest = json.loads((source / "manifest.json").read_text())
+    manifest["files"]["lines.csv"] = tiny.sha_bytes(b"\xff\xfe")
+    (source / "manifest.json").write_text(json.dumps(manifest))
+    with pytest.raises(LoaderError, match="lines.csv is not valid UTF-8"):
+        load_raw(source, db)
+
+
+def test_bom_header_fails(tmp_path: Path) -> None:
+    source, db = make(tmp_path)
+    set_lines(source, "\ufeff" + HEAD)
+    with pytest.raises(LoaderError, match="header of lines.csv does not match"):
+        load_raw(source, db)

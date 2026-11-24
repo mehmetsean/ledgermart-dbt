@@ -45,6 +45,10 @@ def sha(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
+def sha_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
 def write_tiny(folder: Path, lines: str = LINES) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "accounts.csv").write_text(ACCOUNTS)
