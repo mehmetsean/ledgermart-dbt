@@ -1,0 +1,518 @@
+version: 2
+
+models:
+  - name: stg_chart_of_accounts
+    description: "Staging view of raw.chart_of_accounts. Ledger accounts. Renamed, cast and trimmed, no joins. Money stays in integer cents. Synthetic data."
+    columns:
+      - name: account_id
+        description: "Account number."
+        data_tests:
+          - unique
+          - not_null
+      - name: account_name
+        description: "Account name."
+        data_tests:
+          - not_null
+      - name: account_type
+        description: "ASSET, LIABILITY, EQUITY, REVENUE or EXPENSE."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["ASSET", "LIABILITY", "EQUITY", "REVENUE", "EXPENSE"]
+      - name: normal_balance
+        description: "DEBIT or CREDIT."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["DEBIT", "CREDIT"]
+      - name: role
+        description: "Account role: CASH, AP_CONTROL or AR_CONTROL. Null when the account has no role."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["CASH", "AP_CONTROL", "AR_CONTROL"]
+      - name: loaded_at
+        description: "Time the raw loader wrote the row. Load time, not a business date."
+        data_tests:
+          - not_null
+      - name: source_sha256
+        description: "SHA-256 of the source file the row came from."
+        data_tests:
+          - not_null
+
+  - name: stg_journal_lines
+    description: "Staging view of raw.journal_lines. One row per journal line. Renamed, cast and trimmed, no joins. Money stays in integer cents. Synthetic data."
+    columns:
+      - name: line_id
+        description: "Line id."
+        data_tests:
+          - unique
+          - not_null
+      - name: je_id
+        description: "Journal entry id."
+        data_tests:
+          - not_null
+      - name: line_no
+        description: "Line number within the entry."
+        data_tests:
+          - not_null
+      - name: posting_date
+        description: "Date the entry was posted."
+        data_tests:
+          - not_null
+      - name: period
+        description: "Accounting period, YYYY-MM."
+        data_tests:
+          - not_null
+      - name: account_id
+        description: "Account posted to."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_chart_of_accounts')
+                field: account_id
+      - name: debit_cents
+        description: "Debit amount in cents."
+        data_tests:
+          - not_null
+      - name: credit_cents
+        description: "Credit amount in cents."
+        data_tests:
+          - not_null
+      - name: memo
+        description: "Short description."
+      - name: source_type
+        description: "OPENING, AP_INVOICE, AP_PAYMENT, AR_INVOICE, AR_RECEIPT or MANUAL."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["OPENING", "AP_INVOICE", "AP_PAYMENT", "AR_INVOICE", "AR_RECEIPT", "MANUAL"]
+      - name: source_id
+        description: "Id of the source row."
+      - name: created_by
+        description: "Role id of the poster."
+        data_tests:
+          - not_null
+      - name: approved_by
+        description: "Role id of the approver."
+      - name: loaded_at
+        description: "Time the raw loader wrote the row. Load time, not a business date."
+        data_tests:
+          - not_null
+      - name: source_sha256
+        description: "SHA-256 of the source file the row came from."
+        data_tests:
+          - not_null
+
+  - name: stg_vendors
+    description: "Staging view of raw.vendors. Vendor master. Renamed, cast and trimmed, no joins. Money stays in integer cents. Synthetic data."
+    columns:
+      - name: vendor_id
+        description: "Vendor id."
+        data_tests:
+          - unique
+          - not_null
+      - name: vendor_name
+        description: "Vendor name."
+        data_tests:
+          - not_null
+      - name: category
+        description: "Spend category."
+        data_tests:
+          - not_null
+      - name: terms_days
+        description: "Payment terms in days."
+        data_tests:
+          - not_null
+      - name: loaded_at
+        description: "Time the raw loader wrote the row. Load time, not a business date."
+        data_tests:
+          - not_null
+      - name: source_sha256
+        description: "SHA-256 of the source file the row came from."
+        data_tests:
+          - not_null
+
+  - name: stg_ap_invoices
+    description: "Staging view of raw.ap_invoices. Vendor invoices. Renamed, cast and trimmed, no joins. Money stays in integer cents. Synthetic data."
+    columns:
+      - name: invoice_id
+        description: "Invoice id."
+        data_tests:
+          - unique
+          - not_null
+      - name: vendor_id
+        description: "Vendor."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_vendors')
+                field: vendor_id
+      - name: invoice_number
+        description: "Number printed on the vendor invoice."
+        data_tests:
+          - not_null
+      - name: invoice_date
+        description: "Invoice and posting date."
+        data_tests:
+          - not_null
+      - name: due_date
+        description: "Due date."
+        data_tests:
+          - not_null
+      - name: amount_cents
+        description: "Invoice total in cents."
+        data_tests:
+          - not_null
+      - name: expense_account_id
+        description: "Debit account."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_chart_of_accounts')
+                field: account_id
+      - name: je_id
+        description: "Journal entry it posted to."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_journal_lines')
+                field: je_id
+      - name: created_by
+        description: "Role id that entered it."
+        data_tests:
+          - not_null
+      - name: approved_by
+        description: "Role id that approved it."
+      - name: loaded_at
+        description: "Time the raw loader wrote the row. Load time, not a business date."
+        data_tests:
+          - not_null
+      - name: source_sha256
+        description: "SHA-256 of the source file the row came from."
+        data_tests:
+          - not_null
+
+  - name: stg_ap_payments
+    description: "Staging view of raw.ap_payments. Payments to vendors. Renamed, cast and trimmed, no joins. Money stays in integer cents. Synthetic data."
+    columns:
+      - name: payment_id
+        description: "Payment id."
+        data_tests:
+          - unique
+          - not_null
+      - name: vendor_id
+        description: "Vendor paid."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_vendors')
+                field: vendor_id
+      - name: invoice_id
+        description: "Invoice paid."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_ap_invoices')
+                field: invoice_id
+      - name: payment_date
+        description: "Payment and posting date."
+        data_tests:
+          - not_null
+      - name: amount_cents
+        description: "Amount paid in cents."
+        data_tests:
+          - not_null
+      - name: method
+        description: "ACH or CHECK."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["ACH", "CHECK"]
+      - name: je_id
+        description: "Journal entry it posted to."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_journal_lines')
+                field: je_id
+      - name: created_by
+        description: "Role id that entered it."
+        data_tests:
+          - not_null
+      - name: approved_by
+        description: "Role id that approved it."
+      - name: loaded_at
+        description: "Time the raw loader wrote the row. Load time, not a business date."
+        data_tests:
+          - not_null
+      - name: source_sha256
+        description: "SHA-256 of the source file the row came from."
+        data_tests:
+          - not_null
+
+  - name: stg_customers
+    description: "Staging view of raw.customers. Customer master. Renamed, cast and trimmed, no joins. Money stays in integer cents. Synthetic data."
+    columns:
+      - name: customer_id
+        description: "Customer id."
+        data_tests:
+          - unique
+          - not_null
+      - name: customer_name
+        description: "Customer name."
+        data_tests:
+          - not_null
+      - name: terms_days
+        description: "Payment terms in days."
+        data_tests:
+          - not_null
+      - name: loaded_at
+        description: "Time the raw loader wrote the row. Load time, not a business date."
+        data_tests:
+          - not_null
+      - name: source_sha256
+        description: "SHA-256 of the source file the row came from."
+        data_tests:
+          - not_null
+
+  - name: stg_ar_invoices
+    description: "Staging view of raw.ar_invoices. Customer invoices. Renamed, cast and trimmed, no joins. Money stays in integer cents. Synthetic data."
+    columns:
+      - name: invoice_id
+        description: "Invoice id."
+        data_tests:
+          - unique
+          - not_null
+      - name: customer_id
+        description: "Customer billed."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_customers')
+                field: customer_id
+      - name: invoice_number
+        description: "Invoice number."
+        data_tests:
+          - not_null
+      - name: invoice_date
+        description: "Invoice and posting date."
+        data_tests:
+          - not_null
+      - name: due_date
+        description: "Due date."
+        data_tests:
+          - not_null
+      - name: amount_cents
+        description: "Invoice total in cents."
+        data_tests:
+          - not_null
+      - name: je_id
+        description: "Journal entry it posted to."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_journal_lines')
+                field: je_id
+      - name: created_by
+        description: "Role id that entered it."
+        data_tests:
+          - not_null
+      - name: loaded_at
+        description: "Time the raw loader wrote the row. Load time, not a business date."
+        data_tests:
+          - not_null
+      - name: source_sha256
+        description: "SHA-256 of the source file the row came from."
+        data_tests:
+          - not_null
+
+  - name: stg_ar_receipts
+    description: "Staging view of raw.ar_receipts. Customer receipts. Renamed, cast and trimmed, no joins. Money stays in integer cents. Synthetic data."
+    columns:
+      - name: receipt_id
+        description: "Receipt id."
+        data_tests:
+          - unique
+          - not_null
+      - name: customer_id
+        description: "Customer paying."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_customers')
+                field: customer_id
+      - name: invoice_id
+        description: "Invoice paid."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_ar_invoices')
+                field: invoice_id
+      - name: receipt_date
+        description: "Receipt and posting date."
+        data_tests:
+          - not_null
+      - name: amount_cents
+        description: "Amount received in cents."
+        data_tests:
+          - not_null
+      - name: je_id
+        description: "Journal entry it posted to."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_journal_lines')
+                field: je_id
+      - name: created_by
+        description: "Role id that entered it."
+        data_tests:
+          - not_null
+      - name: loaded_at
+        description: "Time the raw loader wrote the row. Load time, not a business date."
+        data_tests:
+          - not_null
+      - name: source_sha256
+        description: "SHA-256 of the source file the row came from."
+        data_tests:
+          - not_null
+
+  - name: stg_bank_transactions
+    description: "Staging view of raw.bank_transactions. Bank statement lines. Renamed, cast and trimmed, no joins. Money stays in integer cents. Synthetic data."
+    columns:
+      - name: bank_txn_id
+        description: "Bank line id."
+        data_tests:
+          - unique
+          - not_null
+      - name: bank_date
+        description: "Date the item cleared the bank."
+        data_tests:
+          - not_null
+      - name: amount_cents
+        description: "Signed amount in cents."
+        data_tests:
+          - not_null
+      - name: ref_type
+        description: "AP_PAYMENT, AR_RECEIPT or OPENING."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["AP_PAYMENT", "AR_RECEIPT", "OPENING"]
+      - name: ref_id
+        description: "Id of the referenced row."
+        data_tests:
+          - not_null
+      - name: loaded_at
+        description: "Time the raw loader wrote the row. Load time, not a business date."
+        data_tests:
+          - not_null
+      - name: source_sha256
+        description: "SHA-256 of the source file the row came from."
+        data_tests:
+          - not_null
+
+  - name: stg_reconciling_items
+    description: "Staging view of raw.reconciling_items. Reconciling items. Renamed, cast and trimmed, no joins. Money stays in integer cents. Synthetic data."
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [month_end, ref_id]
+    columns:
+      - name: month_end
+        description: "Month end the item belongs to."
+        data_tests:
+          - not_null
+      - name: item_type
+        description: "OUTSTANDING_PAYMENT or DEPOSIT_IN_TRANSIT."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["OUTSTANDING_PAYMENT", "DEPOSIT_IN_TRANSIT"]
+      - name: ref_type
+        description: "AP_PAYMENT or AR_RECEIPT."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["AP_PAYMENT", "AR_RECEIPT"]
+      - name: ref_id
+        description: "Payment or receipt id."
+        data_tests:
+          - not_null
+      - name: gl_date
+        description: "Date posted to the GL."
+        data_tests:
+          - not_null
+      - name: bank_date
+        description: "Date it cleared the bank."
+        data_tests:
+          - not_null
+      - name: amount_cents
+        description: "Signed effect on GL cash in cents."
+        data_tests:
+          - not_null
+      - name: loaded_at
+        description: "Time the raw loader wrote the row. Load time, not a business date."
+        data_tests:
+          - not_null
+      - name: source_sha256
+        description: "SHA-256 of the source file the row came from."
+        data_tests:
+          - not_null
+
+  - name: stg_labels
+    description: "Staging view of raw.labels. Renamed, cast and trimmed, no joins. Money stays in integer cents. Synthetic data."
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [table_name, row_id, anomaly_type]
+    columns:
+      - name: table_name
+        description: "Table holding the row."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["ap_invoices", "ap_payments", "journal_lines"]
+      - name: row_id
+        description: "Primary key of the labeled row."
+        data_tests:
+          - not_null
+      - name: anomaly_type
+        description: "Kind of anomaly."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["exact_duplicate_payment", "near_duplicate_payment", "typo_duplicate_payment", "split_invoice", "round_amount_entry", "weekend_posting", "holiday_posting", "unusual_user", "missing_approval", "out_of_period_entry"]
+      - name: details
+        description: "Short plain description."
+        data_tests:
+          - not_null
+      - name: loaded_at
+        description: "Time the raw loader wrote the row. Load time, not a business date."
+        data_tests:
+          - not_null
+      - name: source_sha256
+        description: "SHA-256 of the source file the row came from."
+        data_tests:
+          - not_null

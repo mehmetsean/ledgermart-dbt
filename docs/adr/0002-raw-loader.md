@@ -11,4 +11,4 @@ Source freshness and lineage need a load time and a source hash on each raw row.
 3. A small Python loader that writes a raw schema with `_loaded_at` and `_source_sha256` columns.
 
 ## Decision
-Use option 3. The cost is one extra script. The loader is built in scripts/load_raw.py. Freshness checks are planned to use its columns.
+Use option 3. The cost is one extra script. The loader is built in scripts/load_raw.py. Freshness checks use its columns (built, see models/staging/_sources.yml).

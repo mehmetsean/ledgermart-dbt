@@ -1,26 +1,26 @@
 # ledgermart-dbt spec (v0.1)
 
-Status: the code is a stub except the raw loader (see README). This spec describes planned behavior. Nothing below is built unless the README says so.
+Status: the raw loader and the staging views are built (see README). The other layers are planned. This spec describes planned behavior. Nothing below is built unless the README says so.
 
 ## Problem
 
-A reader who wants to see how a ledger is modeled in dbt (chart of accounts, journal lines, AR and AP, bank reconciliation, trial balance, statements) with tests that encode accounting rules needs a small, runnable, documented reference. ledgermart-dbt is planned to turn synthetic bookkeeping tables into a finance star schema on DuckDB. One command is planned to build it, run every test and write a static docs site. No cloud account is needed.
+A reader who wants to see how a ledger is modeled in dbt (chart of accounts, journal lines, AR and AP, bank reconciliation, trial balance, statements) with tests that encode accounting rules needs a small, runnable, documented reference. ledgermart-dbt is planned to turn synthetic bookkeeping tables into a finance star schema on DuckDB. One command is planned to build it, run every test and write a static docs site. No cloud account is planned to be needed.
 
 ## Users
 
 - Senior analytics engineers and BI developers who read the repo for a few minutes.
-- Analytics engineers and BI developers who want a finance dbt starting point.
+- Analytics engineers and BI developers who want to read a small reference that is planned to run end to end.
 - Trainers who need a runnable example with known data.
 
 ## Planned scope
 
 Stack: dbt-core, dbt-duckdb, sqlfluff, pre-commit, pytest and a pinned commit of synthbiz (see DATA.md). Python 3.11 or newer is planned, and tests are planned to run only on the local Python version.
 
-Planned input. Synthetic CSV tables for a chart of accounts, journal lines, vendors, customers, AP invoices and payments, AR invoices and receipts, bank transactions and reconciling items, plus a labels file of planted anomalies. A loader script (scripts/load_raw.py) writes them to a raw schema with load time and source hash columns. The labels file is planned to be used only by tests that prove the data quality checks see planted problems. It is planned never to feed a mart.
+Planned input. Synthetic CSV tables for a chart of accounts, journal lines, vendors, customers, AP invoices and payments, AR invoices and receipts, bank transactions and reconciling items, plus a labels file of planted anomalies. A loader script (scripts/load_raw.py) writes them to a raw schema with load time and source hash columns. The labels file is planned to be used by tests that prove the data quality checks see planted problems. stg_labels (built, see models/staging) already reads it. It is planned never to feed a mart.
 
 Planned layers.
 
-1. Staging views, one per source table, no joins. Money is planned to stay in integer cents.
+1. Staging views, one per source table, no joins. Money stays in integer cents. Built, see models/staging.
 2. Intermediate models: journal lines with account attributes and signed amounts, entry totals, open AR and AP items, and a cash to bank bridge per month end.
 3. Marts in a finance star schema.
    - Dimensions: date, account, vendor, customer. The vendor dimension is planned to come from a snapshot.
@@ -30,11 +30,11 @@ Planned layers.
 
 Planned tests.
 
-- Generic tests on keys: unique, not null, relationships, accepted values.
+- Generic tests on keys: unique, not null, relationships, accepted values. Built for the staging models (see models/staging/_staging.yml).
 - Singular tests for accounting rules: every journal entry balances; trial balance debits equal credits per period; assets equal liabilities plus equity plus cumulative net income at each month end; AR and AP control accounts equal their open items; GL cash equals bank plus reconciling items at each month end; no journal line points to an unknown account.
 - Unit tests with fixed inputs: aging bucket edges, sign handling for credit-normal accounts, period assignment in a close window, zero-amount lines.
-- Contracts on every mart, a model version demonstration, source freshness on the raw schema, and snapshots with a seeded and clearly invented second load.
-- Python tests that plant a break in a copy of the data (unbalanced entry, missing account, dropped receipt) and assert the matching test fails.
+- Contracts on every mart, a model version demonstration, source freshness on the raw schema (built, see models/staging/_sources.yml), and snapshots with a seeded and clearly invented second load.
+- Python tests that plant a break in a copy of the data and assert the matching test fails. Built for staging: duplicate key, orphan key, bad value, null, duplicate composite key (tests/test_staging.py). Planned: unbalanced entry, missing account, dropped receipt.
 - Property-based tests over random seeds and month counts.
 
 Planned docs. A static dbt docs site with descriptions on every model and column, and a Mermaid lineage diagram in the README.
@@ -52,11 +52,11 @@ Profiles. DuckDB is planned to be the only tested profile. Snowflake and Databri
 
 ## Design choices
 
-See [docs/design.md](design.md) and [docs/adr](adr). In short: DuckDB for a no-account build, a Python loader for the raw layer, integer cents everywhere and layered models so shared logic is planned to be written and tested once.
+See [docs/design.md](design.md) and [docs/adr](adr). In short: DuckDB is used for a no-account build, a Python loader fills the raw layer, money is kept in integer cents and layered models so shared logic is planned to be written and tested once.
 
 ## Complexity
 
-With N journal lines, A accounts, P periods and I open invoices, the planned costs are: staging is a scan, O(N). The entry totals are one hash aggregate, O(N). The trial balance is one aggregate plus a window, and open items at each month end cost O(I P) with a range join against the date dimension. These are planned costs, not measured ones.
+With N journal lines, A accounts, P periods and I open invoices, the planned costs are: staging is planned to be a scan, O(N). The entry totals are planned as one hash aggregate, O(N). The trial balance is planned as one aggregate plus a window, and open items at each month end are planned to cost O(I P) with a range join against the date dimension. These are planned costs, not measured ones.
 
 ## Benchmark
 

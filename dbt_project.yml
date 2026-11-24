@@ -1,0 +1,15 @@
+name: ledgermart
+version: "0.1.0"
+config-version: 2
+profile: ledgermart
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+
+models:
+  ledgermart:
+    staging:
+      +materialized: view
+
+flags:
+  send_anonymous_usage_stats: false
