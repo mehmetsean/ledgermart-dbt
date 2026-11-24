@@ -17,11 +17,16 @@ from .dbt_helpers import (
 )
 
 DIMENSIONS = ["dim_account", "dim_customer", "dim_date", "dim_vendor"]
+FACTS = ["fct_gl_line"]
 UNIT_TESTS = [
     "date_spine_covers_leap_february_and_flags_the_29th",
     "date_spine_covers_the_period_label_of_a_close_window_line",
     "date_spine_labels_the_last_quarter_and_year_end",
     "date_spine_moves_to_the_next_quarter_after_31_march",
+    "gl_line_full_refresh_keeps_every_period",
+    "gl_line_incremental_lookback_crosses_the_year_end",
+    "gl_line_incremental_on_an_empty_table_loads_every_line",
+    "gl_line_incremental_reloads_latest_period_and_one_before",
 ]
 MONTH_END_UNIT_TESTS = UNIT_TESTS[:3]
 MART_TESTS = [
@@ -52,10 +57,23 @@ MART_TESTS = [
     "not_null_dim_vendor_terms_days",
     "not_null_dim_vendor_vendor_id",
     "not_null_dim_vendor_vendor_name",
+    "not_null_fct_gl_line_account_id",
+    "not_null_fct_gl_line_credit_cents",
+    "not_null_fct_gl_line_debit_cents",
+    "not_null_fct_gl_line_je_id",
+    "not_null_fct_gl_line_line_id",
+    "not_null_fct_gl_line_net_debit_cents",
+    "not_null_fct_gl_line_period",
+    "not_null_fct_gl_line_period_end",
+    "not_null_fct_gl_line_posting_date",
+    "not_null_fct_gl_line_signed_amount_cents",
+    "relationships_fct_gl_line_account_id__account_id__ref_dim_account_",
+    "relationships_fct_gl_line_posting_date__date_day__ref_dim_date_",
     "unique_dim_account_account_id",
     "unique_dim_customer_customer_id",
     "unique_dim_date_date_day",
     "unique_dim_vendor_vendor_id",
+    "unique_fct_gl_line_line_id",
 ]
 SOURCE_DATES = [
     ("stg_journal_lines", "posting_date"),
@@ -79,8 +97,8 @@ def test_clean_build_runs_every_mart_and_its_tests(built: dict[str, Path]) -> No
     results = json.loads((built["work"] / "results.json").read_text("utf-8"))
     assert failed(results) == []
     manifest = read_manifest(built["work"])
-    assert model_names(manifest, "marts") == DIMENSIONS
-    assert all(results[name] == "success" for name in DIMENSIONS)
+    assert model_names(manifest, "marts") == DIMENSIONS + FACTS
+    assert all(results[name] == "success" for name in DIMENSIONS + FACTS)
     assert unit_test_names(manifest, "marts") == UNIT_TESTS
     assert all(results[f"unit:{name}"] == "pass" for name in UNIT_TESTS)
     tests = data_test_names(manifest, "marts")
@@ -92,10 +110,11 @@ def test_every_mart_has_an_enforced_contract_and_typed_columns(
     built: dict[str, Path],
 ) -> None:
     manifest = read_manifest(built["work"])
-    for name in DIMENSIONS:
+    for name in DIMENSIONS + FACTS:
         node = manifest["nodes"][f"model.ledgermart.{name}"]
         assert node["config"]["contract"]["enforced"] is True
-        assert node["config"]["materialized"] == "table"
+        want = "incremental" if name in FACTS else "table"
+        assert node["config"]["materialized"] == want
         assert node["columns"]
         for column in node["columns"].values():
             assert column["data_type"]
@@ -274,7 +293,7 @@ def test_unit_test_fails_when_the_month_end_flag_is_broken(
     assert failed(results) == [f"unit:{name}" for name in MONTH_END_UNIT_TESTS]
 
 
-@pytest.mark.parametrize("name", DIMENSIONS)
+@pytest.mark.parametrize("name", DIMENSIONS + FACTS)
 def test_marts_do_not_read_raw_directly(name: str) -> None:
     text = (ROOT / "models" / "marts" / f"{name}.sql").read_text("utf-8")
     assert "source(" not in text

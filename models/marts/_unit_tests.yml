@@ -238,3 +238,84 @@ unit_tests:
           2025-04-28,2025-04-01,2,2025-Q2
           2025-04-29,2025-04-01,2,2025-Q2
           2025-04-30,2025-04-01,2,2025-Q2
+
+  - name: gl_line_full_refresh_keeps_every_period
+    description: "A full run passes every line through with every column, whatever its period. The signed amount of a credit-normal line is credit minus debit."
+    model: fct_gl_line
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: ref('int_journal_lines_enriched')
+        rows:
+          - {line_id: "L1", je_id: "J1", line_no: 1, posting_date: "2024-11-30", period: "2024-11", period_end: "2024-11-30", account_id: "1000", debit_cents: 700, credit_cents: 0, net_debit_cents: 700, signed_amount_cents: 700, memo: "Cash in", source_type: "AR_RECEIPT", source_id: "R1"}
+          - {line_id: "L2", je_id: "J1", line_no: 2, posting_date: "2025-01-03", period: "2024-12", period_end: "2024-12-31", account_id: "4000", debit_cents: 0, credit_cents: 700, net_debit_cents: -700, signed_amount_cents: 700, memo: "Sale", source_type: "AR_INVOICE", source_id: "I1"}
+    expect:
+      rows:
+        - {line_id: "L1", je_id: "J1", line_no: 1, posting_date: "2024-11-30", period: "2024-11", period_end: "2024-11-30", account_id: "1000", debit_cents: 700, credit_cents: 0, net_debit_cents: 700, signed_amount_cents: 700, memo: "Cash in", source_type: "AR_RECEIPT", source_id: "R1"}
+        - {line_id: "L2", je_id: "J1", line_no: 2, posting_date: "2025-01-03", period: "2024-12", period_end: "2024-12-31", account_id: "4000", debit_cents: 0, credit_cents: 700, net_debit_cents: -700, signed_amount_cents: 700, memo: "Sale", source_type: "AR_INVOICE", source_id: "I1"}
+
+  - name: gl_line_incremental_reloads_latest_period_and_one_before
+    description: "With 2025-02 as the latest period in the table, lines of 2025-01, 2025-02 and the new 2025-03 are loaded and a line of 2024-12 is not."
+    model: fct_gl_line
+    overrides:
+      macros:
+        is_incremental: true
+    given:
+      - input: this
+        format: sql
+        rows: |
+          select 'L1' as line_id, '2025-01' as period
+          union all select 'L2', '2025-02'
+      - input: ref('int_journal_lines_enriched')
+        rows:
+          - {line_id: "L0", period: "2024-12"}
+          - {line_id: "L1", period: "2025-01"}
+          - {line_id: "L2", period: "2025-02"}
+          - {line_id: "L3", period: "2025-03"}
+    expect:
+      rows:
+        - {line_id: "L1", period: "2025-01"}
+        - {line_id: "L2", period: "2025-02"}
+        - {line_id: "L3", period: "2025-03"}
+
+  - name: gl_line_incremental_lookback_crosses_the_year_end
+    description: "With 2025-01 as the latest period in the table, the lookback reaches 2024-12 and not 2024-11."
+    model: fct_gl_line
+    overrides:
+      macros:
+        is_incremental: true
+    given:
+      - input: this
+        format: sql
+        rows: |
+          select 'L1' as line_id, '2025-01' as period
+      - input: ref('int_journal_lines_enriched')
+        rows:
+          - {line_id: "L0", period: "2024-11"}
+          - {line_id: "L1", period: "2024-12"}
+          - {line_id: "L2", period: "2025-01"}
+    expect:
+      rows:
+        - {line_id: "L1", period: "2024-12"}
+        - {line_id: "L2", period: "2025-01"}
+
+  - name: gl_line_incremental_on_an_empty_table_loads_every_line
+    description: "An existing table with no rows has no latest period, so every line is loaded."
+    model: fct_gl_line
+    overrides:
+      macros:
+        is_incremental: true
+    given:
+      - input: this
+        format: sql
+        rows: |
+          select 'X' as line_id, '2025-01' as period where false
+      - input: ref('int_journal_lines_enriched')
+        rows:
+          - {line_id: "L1", period: "2020-03"}
+          - {line_id: "L2", period: "2025-01"}
+    expect:
+      rows:
+        - {line_id: "L1", period: "2020-03"}
+        - {line_id: "L2", period: "2025-01"}

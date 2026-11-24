@@ -160,3 +160,81 @@ models:
         data_type: bigint
         data_tests:
           - not_null
+
+  - name: fct_gl_line
+    description: "One row per journal line. Incremental by period: a run reloads the latest period in the table and the one before it, so a late posting into the previous period is picked up. A full refresh rebuilds every line and is the reference. A line that is deleted from the source stays in the table until a full refresh. Line grain, so the date key is the posting date, and the period label is kept. Money stays in integer cents. Synthetic data."
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: line_id
+        description: "Line id. Key of the fact."
+        data_type: varchar
+        data_tests:
+          - unique
+          - not_null
+      - name: je_id
+        description: "Journal entry id."
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: line_no
+        description: "Line number within the entry."
+        data_type: bigint
+      - name: posting_date
+        description: "Posting date of the line. Joins to dim_date."
+        data_type: date
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+      - name: period
+        description: "Accounting period label, YYYY-MM. It can differ from the month of the posting date."
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: period_end
+        description: "Last day of the month named by the period label."
+        data_type: date
+        data_tests:
+          - not_null
+      - name: account_id
+        description: "Account number."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_account')
+                field: account_id
+      - name: debit_cents
+        description: "Debit amount in cents."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: credit_cents
+        description: "Credit amount in cents."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: net_debit_cents
+        description: "Debit minus credit, in cents."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: signed_amount_cents
+        description: "Amount in cents that is positive when the line moves the account in its normal direction."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: memo
+        description: "Free text memo."
+        data_type: varchar
+      - name: source_type
+        description: "Kind of source document."
+        data_type: varchar
+      - name: source_id
+        description: "Id of the source document."
+        data_type: varchar

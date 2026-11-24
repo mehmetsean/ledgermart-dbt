@@ -1,6 +1,6 @@
 # Design
 
-Status: the raw loader, the staging views, the intermediate models and the four dimensions are built (see README). The facts, the reports and the rest are planned. This page describes the planned design.
+Status: the raw loader, the staging views, the intermediate models, the four dimensions and the general ledger line fact are built (see README). The other facts, the reports and the rest are planned. This page describes the planned design.
 
 ## Problem
 A reader who wants to see how a ledger is modeled in dbt has to find a small project that runs without a cloud account and checks accounting rules (planned). This project is planned to be that reference, built on synthetic data.
@@ -14,13 +14,13 @@ A reader who wants to see how a ledger is modeled in dbt has to find a small pro
 1. Raw tables loaded by a small Python script (scripts/load_raw.py), which adds a load time and a source hash to every row.
 2. Staging views, one per source table, no joins. Built: rename, cast and trim, money stays in integer cents, descriptions and generic tests on every model.
 3. Intermediate tables for shared logic. Built: signed amounts (`int_journal_lines_enriched`), entry totals, month ends, open AR and AP items per month end, and the cash bridge per month end. Open items and the bridge compare dates by posting date, and keep only invoices with a non-zero open amount. Lines with an unknown account are kept with a null signed amount, so the staging relationship test is the one that flags them.
-4. Marts. Built: the dimensions `dim_date`, `dim_account`, `dim_customer` and `dim_vendor`, as tables with enforced contracts and natural keys. Planned: facts at journal line grain and account by period grain, and report models. Facts at line grain use the posting date, facts at account by period grain use the period label (see ADR 0005).
+4. Marts. Built: the dimensions `dim_date`, `dim_account`, `dim_customer` and `dim_vendor`, as tables with enforced contracts and natural keys. Built: `fct_gl_line` at journal line grain, an incremental table with an enforced contract (ADR 0006). Planned: facts at account by period grain, and report models. Facts at line grain use the posting date, facts at account by period grain use the period label (see ADR 0005).
 
 ## Checks
-- Generic dbt tests on keys (built for staging and the dimensions).
+- Generic dbt tests on keys (built for staging, the dimensions and `fct_gl_line`).
 - Singular SQL tests for accounting rules.
-- Unit tests with fixed inputs for edge cases. Built for the intermediate models: credit-normal signs, period assignment, zero-amount lines, open items, overpayments and the cash bridge. Aging bucket edges are planned. Built for `dim_date`: a leap February, a close-window line, the year end and a quarter boundary.
-- Python tests that plant a break in the data and assert the matching test fails (built for staging, intermediate models and dimensions: tests/test_staging.py, tests/test_intermediate.py and tests/test_marts.py).
+- Unit tests with fixed inputs for edge cases. Built for the intermediate models: credit-normal signs, period assignment, zero-amount lines, open items, overpayments and the cash bridge. Aging bucket edges are planned. Built for `dim_date`: a leap February, a close-window line, the year end and a quarter boundary. Built for `fct_gl_line`: a full run, the one period lookback and the lookback across a year end.
+- Python tests that plant a break in the data and assert the matching test fails (built for staging, intermediate models and dimensions: tests/test_staging.py, tests/test_intermediate.py and tests/test_marts.py). tests/test_fct_gl_line.py compares an incremental run with a full refresh.
 
 ## Decisions
 See the records in [docs/adr](adr).
