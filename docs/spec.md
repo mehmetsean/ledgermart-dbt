@@ -1,0 +1,78 @@
+# ledgermart-dbt spec (v0.1)
+
+Status: the code is a stub. This spec describes planned behavior. Nothing below is built unless the README says so.
+
+## Problem
+
+A reader who wants to see how a ledger is modeled in dbt (chart of accounts, journal lines, AR and AP, bank reconciliation, trial balance, statements) with tests that encode accounting rules needs a small, runnable, documented reference. ledgermart-dbt is planned to turn synthetic bookkeeping tables into a finance star schema on DuckDB. One command is planned to build it, run every test and write a static docs site. No cloud account is needed.
+
+## Users
+
+- Senior analytics engineers and BI developers who read the repo for a few minutes.
+- Analytics engineers and BI developers who want a finance dbt starting point.
+- Trainers who need a runnable example with known data.
+
+## Planned scope
+
+Stack: dbt-core, dbt-duckdb, sqlfluff, pre-commit, pytest and a pinned commit of synthbiz (see DATA.md). Python 3.11 or newer is planned, and tests are planned to run only on the local Python version.
+
+Planned input. Synthetic CSV tables for a chart of accounts, journal lines, vendors, customers, AP invoices and payments, AR invoices and receipts, bank transactions and reconciling items, plus a labels file of planted anomalies. A loader script is planned to write them to a raw schema with load time and source hash columns. The labels file is planned to be used only by tests that prove the data quality checks see planted problems. It is planned never to feed a mart.
+
+Planned layers.
+
+1. Staging views, one per source table, no joins. Money is planned to stay in integer cents.
+2. Intermediate models: journal lines with account attributes and signed amounts, entry totals, open AR and AP items, and a cash to bank bridge per month end.
+3. Marts in a finance star schema.
+   - Dimensions: date, account, vendor, customer. The vendor dimension is planned to come from a snapshot.
+   - Facts: general ledger line (incremental by period), monthly trial balance, open AR items, open AP items, cash bridge.
+   - Reports: monthly income statement, monthly balance sheet, AR aging, AP aging.
+4. A semantic layer file with a few metrics (revenue, operating expense, net income, open AR, open AP, ending cash), pinned to one dbt version and validated with the command that matches that version.
+
+Planned tests.
+
+- Generic tests on keys: unique, not null, relationships, accepted values.
+- Singular tests for accounting rules: every journal entry balances; trial balance debits equal credits per period; assets equal liabilities plus equity plus cumulative net income at each month end; AR and AP control accounts equal their open items; GL cash equals bank plus reconciling items at each month end; no journal line points to an unknown account.
+- Unit tests with fixed inputs: aging bucket edges, sign handling for credit-normal accounts, period assignment in a close window, zero-amount lines.
+- Contracts on every mart, a model version demonstration, source freshness on the raw schema, and snapshots with a seeded and clearly invented second load.
+- Python tests that plant a break in a copy of the data (unbalanced entry, missing account, dropped receipt) and assert the matching test fails.
+- Property-based tests over random seeds and month counts.
+
+Planned docs. A static dbt docs site with descriptions on every model and column, and a Mermaid lineage diagram in the README.
+
+Profiles. DuckDB is planned to be the only tested profile. Snowflake and Databricks profiles are planned as documentation only, with environment variables and no credentials in the repo.
+
+## Non-goals
+
+- No cloud warehouse run, no hosted docs, no scheduler service.
+- No budget, forecasting, consolidation, FX, intercompany, payroll or tax.
+- No anomaly detection product.
+- No real or employer data and no real ERP schema.
+- No claim that the models fit any real ledger. They are planned to fit the synthetic tables only.
+- No outside code contributions.
+
+## Design choices
+
+See [docs/design.md](design.md) and [docs/adr](adr). In short: DuckDB for a no-account build, a Python loader for the raw layer, integer cents everywhere and layered models so shared logic is planned to be written and tested once.
+
+## Complexity
+
+With N journal lines, A accounts, P periods and I open invoices, the planned costs are: staging is a scan, O(N). The entry totals are one hash aggregate, O(N). The trial balance is one aggregate plus a window, and open items at each month end cost O(I P) with a range join against the date dimension. These are planned costs, not measured ones.
+
+## Benchmark
+
+Planned: a script that compares the layered build with one self-contained naive query per report, asserts the results are equal row for row, and then reports wall time on generated data at several sizes. The result is planned to be published either way, with the machine and the commands. The layered build may not be faster at small sizes. This is planned to be measured, not assumed.
+
+## Liability
+
+Decision support only. Not legal, tax, accounting or assurance advice. No guarantee of compliance. The models are planned to be a teaching and reference design on synthetic data. They are planned not to be a certified chart of accounts, GAAP or IFRS guidance, or a close or compliance tool. Output is called an analysis.
+
+## License
+
+All rights reserved by Mehmet Tuzunkan. See the README. Third-party parts keep their own licenses, listed in THIRD_PARTY_NOTICES.md.
+
+## Honest limits
+
+- Only DuckDB is planned to be tested, on one fictional company.
+- The snapshot history is planned to come from an invented change set.
+- Benchmark numbers are planned to come from generated data on one machine.
+- The semantic layer file is planned to be validated only with the pinned version.
