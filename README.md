@@ -4,7 +4,7 @@ ledgermart-dbt is planned to be a small, runnable dbt project that models a ledg
 
 Not affiliated with dbt Labs. dbt and DuckDB are named only to say what the project runs on.
 
-Status: scaffold, raw loader and staging models. The repo holds the project config, the license, the checks, the design documents, a raw loader (scripts/load_raw.py) that checks synthbiz files against their manifest before loading them to DuckDB, and a dbt project with one staging view per raw table (models/staging). Intermediate models and marts are planned. The plan is in [docs/spec.md](docs/spec.md), the short design is in [docs/design.md](docs/design.md) and the decisions are in [docs/adr](docs/adr).
+Status: scaffold, raw loader, staging models and intermediate models. The repo holds the project config, the license, the checks, the design documents, a raw loader (scripts/load_raw.py) that checks synthbiz files against their manifest before loading them to DuckDB, and a dbt project with one staging view per raw table (models/staging), and intermediate tables (models/intermediate) for signed journal lines, entry totals, open AR and AP items and a cash to bank bridge. Marts are planned. The plan is in [docs/spec.md](docs/spec.md), the short design is in [docs/design.md](docs/design.md) and the decisions are in [docs/adr](docs/adr).
 
 ## Planned layout
 
@@ -18,7 +18,9 @@ flowchart LR
     facts --> rpt
 ```
 
-This diagram shows the planned layers. The raw layer (scripts/load_raw.py) and the staging views (models/staging) exist. Staging renames, casts and trims, has no joins and keeps money in integer cents. Every staging model and column has a description. Key and code columns have generic tests (unique, not_null, relationships, accepted_values). Source freshness is configured on the raw schema as a load-time check.
+This diagram shows the planned layers. The raw layer (scripts/load_raw.py), the staging views (models/staging) and the intermediate tables (models/intermediate) exist. Staging renames, casts and trims, has no joins and keeps money in integer cents. Every staging model and column has a description. Key and code columns have generic tests (unique, not_null, relationships, accepted_values). Source freshness is configured on the raw schema as a load-time check.
+
+The intermediate models (models/intermediate) are tables. They hold the shared logic: `int_journal_lines_enriched` (each line with its account and a signed amount), `int_entry_totals` (debit and credit totals per entry), `int_month_ends`, `int_ar_open_items` and `int_ap_open_items` (invoices with an open amount at each month end) and `int_cash_bank_bridge` (GL cash against the bank balance plus reconciling items at each month end). Dates are compared by posting date, not by period label. They have descriptions, generic tests and nine dbt unit tests with fixed inputs (credit-normal signs, period assignment for a close-window line, zero-amount lines, open items to date, the cash bridge).
 
 ## Check it
 
@@ -28,7 +30,7 @@ This diagram shows the planned layers. The raw layer (scripts/load_raw.py) and t
 
 Optional: set `LEDGERMART_LICENSE_TEMPLATE` to the path of the license template file to run the template comparison test. CI does not set it, so that test runs only locally and is skipped otherwise.
 
-The staging tests load generated synthbiz data (synthetic), run `dbt build` on DuckDB in a temporary folder and check that every model and test passes. They also plant a break (a duplicate key, an orphan key, a bad value, a null, a duplicate composite key) and check that the matching test fails.
+The staging tests load generated synthbiz data (synthetic), run `dbt build` on DuckDB in a temporary folder and check that every model and test passes. They also plant a break (a duplicate key, an orphan key, a bad value, a null, a duplicate composite key) and check that the matching test fails. The intermediate tests (tests/test_intermediate.py) check that open items tie to the AR and AP control accounts and that the cash bridge ties to zero on clean data, that a dropped receipt, a shifted bank amount and an unbalanced entry show up in the matching model, and that a unit test fails when the sign logic is broken.
 
 To run the models by hand: load the raw tables with `python scripts/load_raw.py <synthbiz folder> ledgermart.duckdb`, then `dbt build --profiles-dir profiles/duckdb`. The database path comes from the environment variable `LEDGERMART_DB` and defaults to `ledgermart.duckdb`. The profile holds no credentials.
 
@@ -38,7 +40,7 @@ The checks run in a fresh virtual environment (steps 1 and 2 under Check it) on 
 
 ## Honest limits
 
-- The project is partly built. The raw loader and the staging views are built; the rest is planned.
+- The project is partly built. The raw loader, the staging views and the intermediate models are built; the marts and the rest are planned.
 - Only DuckDB is planned to be tested. Cloud warehouse profiles are planned as documentation only.
 - Data is planned to be synthetic and from one fictional company. The models are planned to be a teaching and reference design. They are planned not to be a certified chart of accounts, GAAP or IFRS guidance, or a close or compliance tool.
 

@@ -1,6 +1,6 @@
 # ledgermart-dbt spec (v0.1)
 
-Status: the raw loader and the staging views are built (see README). The other layers are planned. This spec describes planned behavior. Nothing below is built unless the README says so.
+Status: the raw loader, the staging views and the intermediate models are built (see README). The marts and the rest are planned. This spec describes planned behavior. Nothing below is built unless the README says so.
 
 ## Problem
 
@@ -21,7 +21,7 @@ Planned input. Synthetic CSV tables for a chart of accounts, journal lines, vend
 Planned layers.
 
 1. Staging views, one per source table, no joins. Money stays in integer cents. Built, see models/staging.
-2. Intermediate models: journal lines with account attributes and signed amounts, entry totals, open AR and AP items, and a cash to bank bridge per month end.
+2. Intermediate models, built, see models/intermediate: journal lines with account attributes and signed amounts, entry totals, a month end list, open AR and AP items, and a cash to bank bridge per month end.
 3. Marts in a finance star schema.
    - Dimensions: date, account, vendor, customer. The vendor dimension is planned to come from a snapshot.
    - Facts: general ledger line (incremental by period), monthly trial balance, open AR items, open AP items, cash bridge.
@@ -32,9 +32,9 @@ Planned tests.
 
 - Generic tests on keys: unique, not null, relationships, accepted values. Built for the staging models (see models/staging/_staging.yml).
 - Singular tests for accounting rules: every journal entry balances; trial balance debits equal credits per period; assets equal liabilities plus equity plus cumulative net income at each month end; AR and AP control accounts equal their open items; GL cash equals bank plus reconciling items at each month end; no journal line points to an unknown account.
-- Unit tests with fixed inputs: aging bucket edges, sign handling for credit-normal accounts, period assignment in a close window, zero-amount lines.
+- Unit tests with fixed inputs: sign handling for credit-normal accounts, period assignment in a close window and zero-amount lines are built for the intermediate models (models/intermediate/_unit_tests.yml). Aging bucket edges are planned.
 - Contracts on every mart, a model version demonstration, source freshness on the raw schema (built, see models/staging/_sources.yml), and snapshots with a seeded and clearly invented second load.
-- Python tests that plant a break in a copy of the data and assert the matching test fails. Built for staging: duplicate key, orphan key, bad value, null, duplicate composite key (tests/test_staging.py). Planned: unbalanced entry, missing account, dropped receipt.
+- Python tests that plant a break in a copy of the data and assert the matching test fails. Built for staging: duplicate key, orphan key, bad value, null, duplicate composite key (tests/test_staging.py). Built for the intermediate models (tests/test_intermediate.py): dropped receipt, shifted bank amount, unbalanced entry, each checked in the matching model. Planned: the same breaks checked against the singular accounting tests, and a missing account.
 - Property-based tests over random seeds and month counts.
 
 Planned docs. A static dbt docs site with descriptions on every model and column, and a Mermaid lineage diagram in the README.
