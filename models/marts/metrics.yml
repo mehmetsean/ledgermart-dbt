@@ -40,3 +40,15 @@ metrics:
     type: simple
     type_params:
       measure: gl_cash_cents
+  - name: total_debits
+    label: Total debits
+    description: "Debits of the period in cents, all accounts."
+    type: simple
+    type_params:
+      measure: total_debits
+  - name: total_credits
+    label: Total credits
+    description: "Credits of the period in cents, all accounts."
+    type: simple
+    type_params:
+      measure: total_credits

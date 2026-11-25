@@ -22,11 +22,11 @@ semantic_models:
         type_params:
           time_granularity: month
     measures:
-      - name: debit
+      - name: total_debits
         description: "Sum of debit cents."
         agg: sum
         expr: debit_cents
-      - name: credit
+      - name: total_credits
         description: "Sum of credit cents."
         agg: sum
         expr: credit_cents
