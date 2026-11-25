@@ -1,0 +1,143 @@
+version: 2
+
+semantic_models:
+  - name: trial_balance
+    description: "Monthly debit and credit totals per account, from fct_trial_balance_monthly. Amounts are integer cents."
+    model: ref('fct_trial_balance_monthly')
+    defaults:
+      agg_time_dimension: period_end
+    entities:
+      - name: account_period
+        type: primary
+        expr: account_id || '|' || period
+      - name: account
+        type: foreign
+        expr: account_id
+      - name: period
+        type: foreign
+        expr: period
+    dimensions:
+      - name: period_end
+        type: time
+        type_params:
+          time_granularity: month
+    measures:
+      - name: debit
+        description: "Sum of debit cents."
+        agg: sum
+        expr: debit_cents
+      - name: credit
+        description: "Sum of credit cents."
+        agg: sum
+        expr: credit_cents
+
+  - name: income_statement
+    description: "Monthly income statement lines, from rpt_income_statement_monthly. Revenue and expense are in the natural sign of their section, in integer cents."
+    model: ref('rpt_income_statement_monthly')
+    defaults:
+      agg_time_dimension: period_end
+    entities:
+      - name: income_line
+        type: primary
+        expr: account_id || '|' || period
+      - name: account
+        type: foreign
+        expr: account_id
+      - name: period
+        type: foreign
+        expr: period
+    dimensions:
+      - name: period_end
+        type: time
+        type_params:
+          time_granularity: month
+      - name: report_section
+        type: categorical
+    measures:
+      - name: revenue
+        description: "Revenue lines, credits minus debits."
+        agg: sum
+        expr: case when report_section = 'REVENUE' then amount_cents else 0 end
+      - name: expense
+        description: "Expense lines, debits minus credits."
+        agg: sum
+        expr: case when report_section = 'EXPENSES' then amount_cents else 0 end
+
+  - name: ar_open_items
+    description: "AR invoices with a non-zero open amount at a month end, from fct_ar_open_item."
+    model: ref('fct_ar_open_item')
+    defaults:
+      agg_time_dimension: month_end
+    entities:
+      - name: ar_item
+        type: primary
+        expr: invoice_id || '|' || cast(month_end as varchar)
+      - name: customer
+        type: foreign
+        expr: customer_id
+    dimensions:
+      - name: month_end
+        type: time
+        type_params:
+          time_granularity: month
+      - name: aging_bucket
+        type: categorical
+    measures:
+      - name: open_ar_cents
+        description: "Open AR in cents, a balance taken at the last month end of the window."
+        agg: sum
+        expr: open_cents
+        non_additive_dimension:
+          name: month_end
+          window_choice: max
+
+  - name: ap_open_items
+    description: "AP invoices with a non-zero open amount at a month end, from fct_ap_open_item."
+    model: ref('fct_ap_open_item')
+    defaults:
+      agg_time_dimension: month_end
+    entities:
+      - name: ap_item
+        type: primary
+        expr: invoice_id || '|' || cast(month_end as varchar)
+      - name: vendor
+        type: foreign
+        expr: vendor_id
+    dimensions:
+      - name: month_end
+        type: time
+        type_params:
+          time_granularity: month
+      - name: aging_bucket
+        type: categorical
+    measures:
+      - name: open_ap_cents
+        description: "Open AP in cents, a balance taken at the last month end of the window."
+        agg: sum
+        expr: open_cents
+        non_additive_dimension:
+          name: month_end
+          window_choice: max
+
+  - name: cash_bridge
+    description: "GL cash at each month end, from fct_cash_bridge_monthly."
+    model: ref('fct_cash_bridge_monthly')
+    defaults:
+      agg_time_dimension: month_end
+    entities:
+      - name: period
+        type: primary
+        expr: strftime(month_end, '%Y-%m')
+    dimensions:
+      - name: month_end
+        type: time
+        type_params:
+          time_granularity: month
+    measures:
+      - name: gl_cash_cents
+        description: "GL cash in cents, a balance taken at the last month end of the window."
+        agg: sum
+        expr: gl_cash_cents
+        non_additive_dimension:
+          name: month_end
+          window_choice: max
