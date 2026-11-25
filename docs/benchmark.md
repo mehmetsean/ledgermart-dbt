@@ -22,7 +22,7 @@ temporary data on another disk. The default cases are 1:small, 12:small,
 
 - dbt run: wall time of `dbt run --select +<model>` on a fresh copy of the raw
   database. It builds the whole chain behind the report and includes dbt start
-  up. Tests are not run.
+  up and copying the database file. Tests are not run.
 - Models only: the elapsed time dbt reports for the same run.
 - Read built: `select * from <report>` on the built table.
 - Naive: one self-contained query on the raw tables (see
