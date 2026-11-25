@@ -19,13 +19,13 @@ Use option 3.
 - `dq_test_summary` is a view with an enforced contract and a description on every column. It has one row for each result (pass, fail, warn, error, skipped), with the test count and the stored failed rows, zero counts included. A view is used because inside `dbt build` the model is built before the tests run. The view reads the table when it is queried, so it shows the finished run.
 - Unit tests are not counted. They run on fixed inputs and have no stored rows.
 - A twelfth singular test, `assert_no_mart_period_is_outside_the_journal_range`, covers the last invariant of the spec: no mart row has a period outside the first and the last period of the journal.
-- tests/test_mutations.py has one planted break for each of the twelve singular tests: a data break on a copy of the raw tables, or an edit of a model in a copy of the project. For each, the named test fails, its table in `audit` has rows, and the summary counts the failures. A clean build passes all twelve, their `audit` tables are empty, and the summary counts every data test as a pass. Further tests cover the empty summary, a second run that replaces the first rows, and skipped tests after a failure.
+- tests/test_mutations.py has one planted break for each of the twelve singular tests: a data break on a copy of the raw tables, or an edit of a model in a copy of the project. For each, the named test fails, its table in `audit` holds exactly the planted rows where the break is on raw data or a mart period, and the summary counts the failures. Some breaks also fail other tests that read the same data; the expected list is written next to each break. The range test has a break for each of the nine marts above the last period and two below the first period. A clean build passes all twelve, their `audit` tables are empty, and the summary counts every data test as a pass. Further tests cover a warn severity test and a test that cannot run (counted as warn and error), that only `audit` tables use a custom schema, the empty summary, a second run that replaces the first rows, and skipped tests after a failure.
 
 ## Complexity
 The hook deletes and inserts one row per test that ran, O(T) for T tests. The summary groups T rows into five. Not measured.
 
 ## Consequences
-- `audit` holds one table per data test, about 300 on this project. They are replaced on every run of the test.
+- `audit` holds one table per data test. They are replaced on every run of the test.
 - `dq_test_results` keeps the latest result of each test name. A test that is removed from the project keeps its old row until the table is dropped. History across runs is not kept.
 - A partial run, for example one selected test, updates only the rows of the tests that ran. The summary then mixes the latest results of different runs.
 - The mutation tests plant breaks that were chosen by hand. They show that each test can fail. They do not prove that no other break goes unseen.
