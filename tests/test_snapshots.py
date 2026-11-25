@@ -138,7 +138,7 @@ def test_new_vendor_has_one_open_row_after_the_first_ones(history: History) -> N
     rows = [r for r in history["second_rows"] if r[0] == NEW_VENDOR_ID]
     assert len(rows) == 1
     assert rows[0][5] is None
-    first_seen = history["first_rows"][0][4]
+    first_seen = max(r[4] for r in history["first_rows"])
     assert rows[0][4] > first_seen
 
 
@@ -220,3 +220,40 @@ def test_first_load_alone_passes_every_snapshot_test(
     results = run_dbt("test --select snap_vendor", db, tmp_path)
     assert failed(results) == []
     assert all(results[name] == "pass" for name in SNAPSHOT_TESTS)
+
+
+def test_a_category_only_change_adds_a_row(history: History, tmp_path: Path) -> None:
+    db = tmp_path / "category.duckdb"
+    shutil.copyfile(history["db"], db)
+    vendor = "V-0003"
+    before = [r for r in history["second_rows"] if r[0] == vendor]
+    assert len(before) == 1
+    con = duckdb.connect(str(db))
+    con.execute(
+        "update raw.vendors set category = 'Invented Category' where vendor_id = ?",
+        [vendor],
+    )
+    con.close()
+    results = snapshot_cycle(db, tmp_path)
+    assert failed(results) == []
+    rows = [r for r in snap_rows(db) if r[0] == vendor]
+    assert len(rows) == 2
+    assert rows[0][2] == before[0][2]
+    assert rows[1][2] == "Invented Category"
+    assert (rows[1][1], rows[1][3]) == (before[0][1], before[0][3])
+    assert rows[0][5] == rows[1][4]
+    assert rows[1][5] is None
+
+
+def test_a_null_key_fails_the_not_null_test(history: History, tmp_path: Path) -> None:
+    sql = "update snap_vendor set vendor_id = null where vendor_id = 'V-0003'"
+    results = broken(history, tmp_path, sql)
+    assert failed(results) == ["not_null_snap_vendor_vendor_id"]
+
+
+def test_a_null_valid_from_fails_the_not_null_test(
+    history: History, tmp_path: Path
+) -> None:
+    sql = "update snap_vendor set dbt_valid_from = null where vendor_id = 'V-0003'"
+    results = broken(history, tmp_path, sql)
+    assert failed(results) == ["not_null_snap_vendor_dbt_valid_from"]
