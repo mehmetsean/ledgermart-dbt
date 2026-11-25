@@ -12,6 +12,11 @@ from ledgermart_dbt.site import write_site
 ROOT = Path(__file__).resolve().parent.parent
 DBT = Path(sys.executable).parent / "dbt"
 SEED = 1
+MIN_MONTHS = 1
+MAX_MONTHS = 60
+SIZES = ["small", "medium", "large"]
+DEFAULT_MONTHS = 12
+DEFAULT_SIZE = "small"
 
 
 def run(command: list[str], env: dict[str, str]) -> None:
@@ -44,12 +49,30 @@ def build(out: Path, months: int, size: str, work: Path) -> list[Path]:
     return write_site(db, out, work / "target" / "static_index.html")
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def months_arg(text: str) -> int:
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            f"months must be a whole number, got {text!r}"
+        ) from None
+    if not MIN_MONTHS <= value <= MAX_MONTHS:
+        raise argparse.ArgumentTypeError(
+            f"months must be from {MIN_MONTHS} to {MAX_MONTHS}, got {value}"
+        )
+    return value
+
+
+def make_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Build the static docs site.")
     parser.add_argument("--out", type=Path, default=ROOT / "site")
-    parser.add_argument("--months", type=int, default=12)
-    parser.add_argument("--size", default="small")
-    args = parser.parse_args(argv)
+    parser.add_argument("--months", type=months_arg, default=DEFAULT_MONTHS)
+    parser.add_argument("--size", choices=SIZES, default=DEFAULT_SIZE)
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = make_parser().parse_args(argv)
     scratch = os.environ.get("TZ_SCRATCH")
     with tempfile.TemporaryDirectory(dir=scratch) as folder:
         files = build(args.out, args.months, args.size, Path(folder))
