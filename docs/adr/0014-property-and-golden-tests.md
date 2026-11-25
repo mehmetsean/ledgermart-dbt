@@ -20,10 +20,10 @@ Use option 3.
 - tests/test_golden.py compares the built marts with the file, and also compares the file with sums read from the raw tables by separate queries (totals per period, net income per period, GL cash at each month end, and the row counts that equal a raw table). A golden file that only repeats current output would prove little, so these values are re-derived from raw. The test also runs the script, once to write a file that must equal the committed one, and once with a file that has one changed count to show the stale message.
 
 ## Complexity
-Each example costs one data generation, one load and one `dbt build`, so the time is linear in the number of examples and in the journal size. The invariants are single aggregates, O(N) for N rows of a mart.
+Each example costs one data generation, one load and one `dbt build`, so the time is linear in the number of examples and in the journal size. Not measured. The invariants are single aggregates, O(N) for N rows of a mart.
 
 ## Cost
-On one development laptop the property test took about 37 seconds for six examples, and the golden tests about 25 seconds in total, most of it three more builds. Run `pytest tests/test_properties.py tests/test_golden.py --no-cov --durations=5` to see the current numbers on another machine. Raising the example count raises the time by about six seconds per example.
+Each example is a full `dbt build`, so the time grows with the number of examples. Run `pytest tests/test_properties.py tests/test_golden.py --no-cov --durations=5` to see the time on your machine. Timing is not recorded in the repo.
 
 ## Limits
 - Six examples do not cover the seed space. They show that the models and the rules hold for those runs, not for every seed.
