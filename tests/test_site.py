@@ -305,3 +305,48 @@ def test_browser_check_desktop_and_phone(site: Path) -> None:
         server.shutdown()
     assert done.returncode == 0, done.stdout + done.stderr
     assert "RESULT: PASS" in done.stdout
+
+
+def test_cash_row_keeps_column_order(tmp_path: Path) -> None:
+    db = tiny_db(tmp_path / "tiny.duckdb")
+    out = tmp_path / "site"
+    write_site(db, out, dummy_docs(tmp_path / "docs.html"))
+    walk = (out / "walkthrough.html").read_text(encoding="utf-8")
+    heads = "".join(
+        f'<th scope="col">{h}</th>'
+        for h in ["Month end", "GL cash", "Bank", "Reconciling", "Difference", "Ties"]
+    )
+    assert heads in walk
+    late = "<tr><td>2025-02-28</td><td>75.00</td><td>70.00</td>"
+    assert late + "<td>4.00</td><td>1.00</td><td>no</td></tr>" in walk
+    early = "<tr><td>2025-01-31</td><td>100.00</td><td>100.00</td>"
+    assert early + "<td>0.00</td><td>0.00</td><td>yes</td></tr>" in walk
+
+
+class Current(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.links: list[tuple[str, bool]] = []
+        self.in_nav = False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        found = dict(attrs)
+        if tag == "nav":
+            self.in_nav = True
+        if tag == "a" and self.in_nav:
+            self.links.append((str(found["href"]), found.get("aria-current") == "page"))
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "nav":
+            self.in_nav = False
+
+
+@pytest.mark.parametrize("name", PAGES)
+def test_aria_current_marks_only_the_current_link(tmp_path: Path, name: str) -> None:
+    db = tiny_db(tmp_path / "tiny.duckdb")
+    out = tmp_path / "site"
+    write_site(db, out, dummy_docs(tmp_path / "docs.html"))
+    parser = Current()
+    parser.feed((out / name).read_text(encoding="utf-8"))
+    assert [target for target, _ in parser.links] == [t for t, _ in NAV]
+    assert [target for target, marked in parser.links if marked] == [name]
