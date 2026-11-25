@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from ledgermart_dbt.loader import load_raw
-from ledgermart_dbt.site import write_site
+from ledgermart_dbt.site import SiteError, write_site
 
 ROOT = Path(__file__).resolve().parent.parent
 DBT = Path(sys.executable).parent / "dbt"
@@ -75,7 +75,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = make_parser().parse_args(argv)
     scratch = os.environ.get("TZ_SCRATCH")
     with tempfile.TemporaryDirectory(dir=scratch) as folder:
-        files = build(args.out, args.months, args.size, Path(folder))
+        try:
+            files = build(args.out, args.months, args.size, Path(folder))
+        except SiteError as error:
+            raise SystemExit(f"site build failed: {error}") from None
     print(f"site written to {args.out} ({len(files)} files)")
     print(f"open {args.out / 'index.html'}")
     return 0

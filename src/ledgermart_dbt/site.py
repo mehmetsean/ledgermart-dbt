@@ -1,4 +1,6 @@
+import os
 import shutil
+from collections.abc import Callable
 from dataclasses import dataclass
 from html import escape
 from pathlib import Path
@@ -25,6 +27,10 @@ PAGES = [
 Rows = list[tuple[object, ...]]
 
 
+class SiteError(Exception):
+    pass
+
+
 @dataclass
 class SiteData:
     line_count: int
@@ -45,12 +51,14 @@ class SiteData:
 
 def one(con: duckdb.DuckDBPyConnection, sql: str) -> tuple[object, ...]:
     row = con.execute(sql).fetchone()
-    assert row is not None
+    if row is None:
+        raise SiteError(f"query returned no row: {sql}")
     return row
 
 
 def as_int(value: object) -> int:
-    assert isinstance(value, int)
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise SiteError(f"expected a whole number, got {value!r}")
     return value
 
 
@@ -92,6 +100,8 @@ def collect(db: Path) -> SiteData:
             "bank_balance_cents, reconciling_cents, difference_cents, ties_to_bank "
             "from fct_cash_bridge_monthly order by month_end"
         ).fetchall()
+        if not cash:
+            raise SiteError("fct_cash_bridge_monthly has no rows")
         tests = con.execute(
             "select result, test_count from dq_test_summary order by result"
         ).fetchall()
@@ -109,6 +119,8 @@ def collect(db: Path) -> SiteData:
         ]
     finally:
         con.close()
+    if as_int(lines[0]) == 0:
+        raise SiteError("raw.journal_lines has no rows")
     return SiteData(
         line_count=as_int(lines[0]),
         entry_count=as_int(lines[1]),
@@ -225,7 +237,14 @@ def walkthrough(data: SiteData) -> str:
         [[str(r[0]).title(), money(r[1])] for r in data.sheet],
     )
     sections = {str(r[0]): as_int(r[1]) for r in data.sheet}
-    gap = sections["ASSETS"] - sections["LIABILITIES"] - sections["EQUITY"]
+    missing = [n for n in ("ASSETS", "LIABILITIES", "EQUITY") if n not in sections]
+    if missing:
+        gap_line = (
+            f"Assets minus liabilities minus equity: n/a (no {', '.join(missing)} row)."
+        )
+    else:
+        gap = sections["ASSETS"] - sections["LIABILITIES"] - sections["EQUITY"]
+        gap_line = f"Assets minus liabilities minus equity: {money(gap)}."
     heads = ["Bucket", "Invoices", "Open amount"]
 
     def aging(caption: str, rows: Rows) -> str:
@@ -274,7 +293,7 @@ def walkthrough(data: SiteData) -> str:
         "<p>The income statement is built on the trial balance. The balance "
         "sheet has a net income to date row in equity, because there is no "
         "year end close.</p>\n" + income + "\n" + sheet + "\n"
-        f"<p>Assets minus liabilities minus equity: {money(gap)}.</p>\n"
+        f"<p>{escape(gap_line)}</p>\n"
         "<h2>4. Aging</h2>\n"
         f"<p>Open invoices by bucket at {escape(data.last_month_end)}. Credit "
         "balances reduce their bucket.</p>\n"
@@ -322,22 +341,50 @@ def limits(data: SiteData) -> str:
     return page("limits.html", "Limits", body)
 
 
+def check_target(path: Path) -> None:
+    if path.is_symlink():
+        raise SiteError(f"refusing a linked path: {path}")
+    if path.exists() and not path.is_file():
+        raise SiteError(f"not a regular file: {path}")
+
+
+def save(path: Path, write: Callable[[Path], object]) -> None:
+    tmp = path.with_name(f".{path.name}.tmp")
+    tmp.unlink(missing_ok=True)
+    try:
+        write(tmp)
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+def text_writer(text: str) -> Callable[[Path], object]:
+    return lambda tmp: tmp.write_text(text, encoding="utf-8")
+
+
 def write_site(db: Path, out: Path, docs_html: Path) -> list[Path]:
     data = collect(db)
-    css = Path(__file__).with_name("site.css")
+    if not docs_html.is_file():
+        raise SiteError(f"dbt docs file not found: {docs_html}")
     docs = out / "dbt-docs"
-    docs.mkdir(parents=True, exist_ok=True)
-    files = {
-        "index.html": landing(data),
-        "walkthrough.html": walkthrough(data),
-        "limits.html": limits(data),
+    for folder in (out, docs):
+        if folder.is_symlink():
+            raise SiteError(f"refusing a linked folder: {folder}")
+        if folder.exists() and not folder.is_dir():
+            raise SiteError(f"not a folder: {folder}")
+    texts = {
+        out / "index.html": landing(data),
+        out / "walkthrough.html": walkthrough(data),
+        out / "limits.html": limits(data),
     }
-    written = []
-    for name, text in files.items():
-        path = out / name
-        path.write_text(text, encoding="utf-8")
-        written.append(path)
-    shutil.copyfile(css, out / "style.css")
-    shutil.copyfile(docs_html, docs / "index.html")
-    written += [out / "style.css", docs / "index.html"]
-    return written
+    css = Path(__file__).with_name("site.css")
+    targets = [docs / "index.html", out / "style.css", *texts]
+    for path in targets:
+        check_target(path)
+    docs.mkdir(parents=True, exist_ok=True)
+    save(docs / "index.html", lambda tmp: shutil.copyfile(docs_html, tmp))
+    save(out / "style.css", lambda tmp: shutil.copyfile(css, tmp))
+    for path, text in texts.items():
+        save(path, text_writer(text))
+    return [*texts, out / "style.css", docs / "index.html"]
