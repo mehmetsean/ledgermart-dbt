@@ -11,6 +11,7 @@ from hypothesis import strategies as st
 from ledgermart_dbt.loader import load_raw
 
 from .dbt_helpers import failed, run_dbt
+from .test_trial_balance import SINGULAR
 
 EXAMPLES = 6
 AR_LEDGER = (
@@ -71,7 +72,7 @@ def test_invariants_hold_for_random_seeds_and_month_counts(
     db, results = make_world(folder, seed, months)
     assert results["exit"] == "0", results["out"]
     assert failed(results) == []
-    assert sum(1 for name in results if name.startswith("assert_")) == 12
+    assert all(results[name] == "pass" for name in SINGULAR)
 
     trial = rows(
         db,
