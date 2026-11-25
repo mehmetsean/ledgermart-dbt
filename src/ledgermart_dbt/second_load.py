@@ -85,6 +85,9 @@ def write_csv(path: Path, header: list[str], rows: list[list[str]]) -> str:
 
 
 def make_second_load(source: Path, dest: Path) -> list[Change]:
+    for name in ("vendors.csv", "manifest.json", NOTE_NAME):
+        if (source / name).is_symlink():
+            raise SecondLoadError(f"{name} in the source is a symlink")
     header, rows = read_vendors(source / "vendors.csv")
     manifest_path = source / "manifest.json"
     try:

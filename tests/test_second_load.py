@@ -261,3 +261,25 @@ def test_cli_reports_an_os_error_cleanly(
     assert main([str(source), str(dest)]) == 1
     assert capsys.readouterr().out == "second load failed: disk full\n"
     assert not dest.exists()
+
+
+@pytest.mark.parametrize("name", ["vendors.csv", "manifest.json", NOTE_NAME])
+def test_symlinked_input_file_is_refused_and_target_unchanged(
+    tmp_path: Path, name: str
+) -> None:
+    source = good(tmp_path)
+    outside = tmp_path / "outside.txt"
+    outside.write_text("keep", encoding="utf-8")
+    original = (source / name).read_bytes() if (source / name).exists() else None
+    if original is not None:
+        outside.write_bytes(original)
+        (source / name).unlink()
+    (source / name).symlink_to(outside)
+    before = outside.read_bytes()
+    dest = tmp_path / "second"
+    with pytest.raises(
+        SecondLoadError, match=f"^{re.escape(name)} in the source is a symlink$"
+    ):
+        make_second_load(source, dest)
+    assert outside.read_bytes() == before
+    assert not dest.exists()
