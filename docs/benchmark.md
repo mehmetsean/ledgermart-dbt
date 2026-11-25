@@ -80,7 +80,7 @@ query return the same rows in the same order. A difference stops the run.
   not visible. No size was found where the naive query gets slow.
 - The layers are not a speed claim. They are for shared logic that is written
   once, tested once and reused by every report (see ADR 0004 and ADR 0015).
-- One machine, one seed, three runs. Numbers from another machine will differ.
+- One machine, one seed, three runs. Numbers from another machine can differ.
 
 ## Complexity claims
 
