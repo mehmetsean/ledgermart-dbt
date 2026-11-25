@@ -7,16 +7,18 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from ledgermart_dbt.loader import load_raw
+from ledgermart_dbt.pipeline import (
+    DBT,
+    DEFAULT_MONTHS,
+    DEFAULT_SIZE,
+    SIZES,
+    dbt_env,
+    generate_command,
+    months_arg,
+)
 from ledgermart_dbt.site import SiteError, write_site
 
 ROOT = Path(__file__).resolve().parent.parent
-DBT = Path(sys.executable).parent / "dbt"
-SEED = 1
-MIN_MONTHS = 1
-MAX_MONTHS = 60
-SIZES = ["small", "medium", "large"]
-DEFAULT_MONTHS = 12
-DEFAULT_SIZE = "small"
 
 
 def run(command: list[str], env: dict[str, str]) -> None:
@@ -28,39 +30,13 @@ def run(command: list[str], env: dict[str, str]) -> None:
 
 def build(out: Path, months: int, size: str, work: Path) -> list[Path]:
     source = work / "source"
-    run(
-        [sys.executable, "-m", "synthbiz", "generate", "--seed", str(SEED)]
-        + ["--months", str(months), "--size", size, "--out", str(source)],
-        dict(os.environ),
-    )
+    run(generate_command(source, months, size), dict(os.environ))
     db = work / "site.duckdb"
     load_raw(source, db)
-    env = {
-        "PATH": str(DBT.parent) + os.pathsep + os.environ.get("PATH", ""),
-        "LEDGERMART_DB": str(db),
-        "DBT_PROJECT_DIR": str(ROOT),
-        "DBT_PROFILES_DIR": str(ROOT / "profiles" / "duckdb"),
-        "DBT_TARGET_PATH": str(work / "target"),
-        "DBT_LOG_PATH": str(work / "logs"),
-        "DBT_PARTIAL_PARSE": "false",
-    }
+    env = dbt_env(db, work)
     run([str(DBT), "build"], env)
     run([str(DBT), "docs", "generate", "--static"], env)
     return write_site(db, out, work / "target" / "static_index.html")
-
-
-def months_arg(text: str) -> int:
-    try:
-        value = int(text)
-    except ValueError:
-        raise argparse.ArgumentTypeError(
-            f"months must be a whole number, got {text!r}"
-        ) from None
-    if not MIN_MONTHS <= value <= MAX_MONTHS:
-        raise argparse.ArgumentTypeError(
-            f"months must be from {MIN_MONTHS} to {MAX_MONTHS}, got {value}"
-        )
-    return value
 
 
 def make_parser() -> argparse.ArgumentParser:
@@ -73,8 +49,7 @@ def make_parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = make_parser().parse_args(argv)
-    scratch = os.environ.get("TZ_SCRATCH")
-    with tempfile.TemporaryDirectory(dir=scratch) as folder:
+    with tempfile.TemporaryDirectory() as folder:
         try:
             files = build(args.out, args.months, args.size, Path(folder))
         except SiteError as error:

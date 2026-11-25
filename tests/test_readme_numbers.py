@@ -4,6 +4,8 @@ import re
 from pathlib import Path
 from types import ModuleType
 
+from ledgermart_dbt.pipeline import SEED
+
 from .dbt_helpers import ROOT
 
 README = (ROOT / "README.md").read_text(encoding="utf-8")
@@ -95,7 +97,7 @@ def test_build_defaults_match_the_readme() -> None:
     found = re.search(r"\(seed (\d+), (\d+) months, (\w+) size\)", README)
     assert found is not None
     assert (int(found[1]), int(found[2]), found[3]) == (
-        module.SEED,
+        SEED,
         args.months,
         args.size,
     )
