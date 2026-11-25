@@ -13,6 +13,7 @@ from types import ModuleType
 import duckdb
 import pytest
 
+from ledgermart_dbt.site import PAGES as NAV
 from ledgermart_dbt.site import collect, count, money, table, write_site
 
 from .dbt_helpers import ROOT
@@ -74,6 +75,7 @@ def tiny_db(path: Path) -> Path:
         "create table fct_cash_bridge_monthly as select cast(month_end as date) "
         "as month_end, gl_cash_cents, bank_balance_cents, reconciling_cents, "
         "difference_cents, ties_to_bank from (values "
+        "('2024-12-31', 5000, 5000, 0, 0, true), "
         "('2025-01-31', 10000, 10000, 0, 0, true), "
         "('2025-02-28', 7500, 7000, 400, 100, false)) as t(month_end, "
         "gl_cash_cents, bank_balance_cents, reconciling_cents, "
@@ -134,12 +136,26 @@ def test_pages_show_hand_derived_numbers(tmp_path: Path) -> None:
     home = (out / "index.html").read_text(encoding="utf-8")
     assert "<strong>4</strong> journal lines in <strong>2</strong> entries" in home
     assert "<strong>7</strong> dbt tests passed" in home
-    assert "<strong>1 of 2</strong> month ends" in home
+    assert "<strong>2 of 3</strong> month ends" in home
     walk = (out / "walkthrough.html").read_text(encoding="utf-8")
     for text in ["12,340.67", "125.00", "75.00", "<td>no</td>", "<td>1.00</td>"]:
         assert text in walk
     assert "Assets minus liabilities minus equity: 0.00" in walk
     assert "999.99" not in walk
+
+
+def test_page_shows_an_unbalanced_sheet(tmp_path: Path) -> None:
+    db = tiny_db(tmp_path / "tiny.duckdb")
+    con = duckdb.connect(str(db))
+    con.execute(
+        "update rpt_balance_sheet_monthly set amount_cents = 8000 "
+        "where period = '2025-02' and report_section = 'ASSETS'"
+    )
+    con.close()
+    out = tmp_path / "site"
+    write_site(db, out, dummy_docs(tmp_path / "docs.html"))
+    walk = (out / "walkthrough.html").read_text(encoding="utf-8")
+    assert "Assets minus liabilities minus equity: 5.00" in walk
 
 
 def test_page_shows_a_planted_break(tmp_path: Path) -> None:
@@ -175,6 +191,13 @@ def test_script_writes_every_file(site: Path) -> None:
     for name in [*PAGES, "style.css", "dbt-docs/index.html"]:
         assert (site / name).is_file(), name
     assert (site / "dbt-docs" / "index.html").stat().st_size > 100000
+    css = (ROOT / "src" / "ledgermart_dbt" / "site.css").read_text(encoding="utf-8")
+    assert (site / "style.css").read_text(encoding="utf-8") == css
+    assert "--color-accent" in css
+    for name in PAGES:
+        text = (site / name).read_text(encoding="utf-8")
+        for target, _ in NAV:
+            assert f'href="{target}"' in text, (name, target)
 
 
 def test_pages_hold_the_golden_numbers(site: Path) -> None:
