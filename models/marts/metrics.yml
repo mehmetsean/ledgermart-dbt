@@ -1,0 +1,54 @@
+version: 2
+
+metrics:
+  - name: revenue
+    label: Revenue
+    description: "Revenue of the period in cents."
+    type: simple
+    type_params:
+      measure: revenue
+  - name: operating_expense
+    label: Operating expense
+    description: "All expense accounts of the period in cents."
+    type: simple
+    type_params:
+      measure: expense
+  - name: net_income
+    label: Net income
+    description: "Revenue minus operating expense of the period in cents."
+    type: derived
+    type_params:
+      expr: revenue - operating_expense
+      metrics:
+        - name: revenue
+        - name: operating_expense
+  - name: open_ar
+    label: Open AR
+    description: "Open AR at the last month end of the period in cents."
+    type: simple
+    type_params:
+      measure: open_ar_cents
+  - name: open_ap
+    label: Open AP
+    description: "Open AP at the last month end of the period in cents."
+    type: simple
+    type_params:
+      measure: open_ap_cents
+  - name: ending_cash
+    label: Ending cash
+    description: "GL cash at the last month end of the period in cents."
+    type: simple
+    type_params:
+      measure: gl_cash_cents
+  - name: total_debits
+    label: Total debits
+    description: "Debits of the period in cents, all accounts."
+    type: simple
+    type_params:
+      measure: total_debits
+  - name: total_credits
+    label: Total credits
+    description: "Credits of the period in cents, all accounts."
+    type: simple
+    type_params:
+      measure: total_credits

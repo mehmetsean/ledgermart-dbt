@@ -8,9 +8,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     name: test
+    timeout-minutes: 30
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","tuzunko-local"]') || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -24,10 +29,15 @@ jobs:
         run: |
           uv venv --clear --seed .venv
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
-      - run: python -m pip install -e ".[dev,dbt]"
+      - if: ${{ github.event.repository.private }}
+        run: uv pip install --python .venv/bin/python -e ".[dev,dbt]"
+      - if: ${{ !github.event.repository.private }}
+        run: |
+          python -m pip install uv==0.13.7
+          uv pip install --system -e ".[dev,dbt]"
       - run: ruff check .
       - run: ruff format --check .
-      - run: mypy --strict src
+      - run: mypy --strict src scripts/validate_semantic_layer.py
       - run: sqlfluff lint --dialect duckdb .
       - run: dbt --version
       - run: pytest
@@ -36,6 +46,9 @@ jobs:
     name: ci
     needs: [test]
     if: always()
+    timeout-minutes: 5
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","tuzunko-local"]') || 'ubuntu-latest' }}
+    env:
+      TEST_RESULT: ${{ needs.test.result }}
     steps:
-      - run: test "${{ needs.test.result }}" = "success"
+      - run: test "$TEST_RESULT" = "success"

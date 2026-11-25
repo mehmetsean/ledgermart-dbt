@@ -18,6 +18,7 @@ dependencies = [
 dbt = [
     "dbt-core==1.12.7",
     "dbt-duckdb==1.11.1",
+    "dbt-metricflow==0.16.0",
 ]
 dev = [
     "pytest==9.2.0",

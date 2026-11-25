@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ruff check .
 ruff format --check .
-mypy --strict src
+mypy --strict src scripts/validate_semantic_layer.py
 sqlfluff lint --dialect duckdb .
 dbt --version
 pytest

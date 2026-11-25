@@ -2,10 +2,12 @@
 
 The ledgermart-dbt package has one third-party runtime dependency, DuckDB (pinned 2.0.1), used by the raw loader.
 
-The optional dbt extra installs dbt-core and dbt-duckdb. Dev tools (pytest, pytest-cov, hypothesis, ruff, mypy, sqlfluff, pre-commit) are installed for checks. The build tool hatchling is used to build the package. Each of these keeps its own license. Licenses as listed in the installed package metadata (checked with importlib.metadata in the check environment):
+The optional dbt extra installs dbt-core, dbt-duckdb and dbt-metricflow. Dev tools (pytest, pytest-cov, hypothesis, ruff, mypy, sqlfluff, pre-commit) are installed for checks. The build tool hatchling is used to build the package. Each of these keeps its own license. Licenses as listed in the installed package metadata (checked with importlib.metadata in the check environment):
 
 - dbt-core 1.12.7: Apache-2.0
 - dbt-duckdb 1.11.1: Apache-2 (as the installed metadata says)
+- dbt-metricflow 0.16.0: Apache-2.0
+- metricflow 0.214.0 (installed with dbt-core and dbt-metricflow): Apache-2.0
 - duckdb 2.0.1: MIT (runtime dependency)
 - pytest: MIT
 - pytest-cov: MIT
