@@ -93,15 +93,21 @@ def make_second_load(source: Path, dest: Path) -> list[Change]:
         raise SecondLoadError("manifest.json is not readable JSON") from error
     if not isinstance(manifest, dict) or not isinstance(manifest.get("files"), dict):
         raise SecondLoadError("manifest.json has no files")
-    if dest.exists():
+    if dest.exists() or dest.is_symlink():
         raise SecondLoadError(f"destination {dest.name} already exists")
     new_rows, changes = change_rows(rows)
-    shutil.copytree(source, dest)
-    manifest["files"]["vendors.csv"] = write_csv(dest / "vendors.csv", header, new_rows)
-    manifest["invented_second_load"] = True
-    text = json.dumps(manifest, indent=2) + "\n"
-    (dest / "manifest.json").write_text(text, encoding="utf-8")
-    (dest / NOTE_NAME).write_text(NOTE, encoding="utf-8")
+    try:
+        shutil.copytree(source, dest, symlinks=True)
+        manifest["files"]["vendors.csv"] = write_csv(
+            dest / "vendors.csv", header, new_rows
+        )
+        manifest["invented_second_load"] = True
+        text = json.dumps(manifest, indent=2) + "\n"
+        (dest / "manifest.json").write_text(text, encoding="utf-8")
+        (dest / NOTE_NAME).write_text(NOTE, encoding="utf-8")
+    except BaseException:
+        shutil.rmtree(dest, ignore_errors=True)
+        raise
     return changes
 
 
@@ -114,7 +120,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         changes = make_second_load(args.source, args.dest)
-    except SecondLoadError as error:
+    except (SecondLoadError, OSError) as error:
         print(f"second load failed: {error}")
         return 1
     for change in changes:

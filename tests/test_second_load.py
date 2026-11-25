@@ -203,3 +203,61 @@ def test_property_exactly_three_rows_differ(names: list[str], terms: list[int]) 
         assert len(changed) == 2
         assert new[-1][0] == NEW_VENDOR_ID
         assert new[2:-1] == old[2:]
+
+
+def test_dangling_symlink_destination_is_refused_and_not_followed(
+    tmp_path: Path,
+) -> None:
+    source = good(tmp_path)
+    target = tmp_path / "elsewhere"
+    dest = tmp_path / "second"
+    dest.symlink_to(target)
+    with pytest.raises(SecondLoadError, match=r"^destination second already exists$"):
+        make_second_load(source, dest)
+    assert not target.exists()
+    assert dest.is_symlink()
+
+
+def test_symlinks_in_the_source_are_copied_as_links(tmp_path: Path) -> None:
+    source = good(tmp_path)
+    outside = tmp_path / "outside.txt"
+    outside.write_text("outside", encoding="utf-8")
+    (source / "link.txt").symlink_to(outside)
+    dest = tmp_path / "second"
+    make_second_load(source, dest)
+    assert (dest / "link.txt").is_symlink()
+
+
+def test_failed_copy_removes_the_partial_destination(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = good(tmp_path)
+    dest = tmp_path / "second"
+
+    def half_copy(src: Path, dst: Path, symlinks: bool) -> None:
+        dst.mkdir()
+        (dst / "vendors.csv").write_text("partial", encoding="utf-8")
+        raise OSError("disk full")
+
+    monkeypatch.setattr("ledgermart_dbt.second_load.shutil.copytree", half_copy)
+    with pytest.raises(OSError, match=r"^disk full$"):
+        make_second_load(source, dest)
+    assert not dest.exists()
+
+
+def test_cli_reports_an_os_error_cleanly(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    source = good(tmp_path)
+    dest = tmp_path / "second"
+
+    def half_copy(src: Path, dst: Path, symlinks: bool) -> None:
+        dst.mkdir()
+        raise OSError("disk full")
+
+    monkeypatch.setattr("ledgermart_dbt.second_load.shutil.copytree", half_copy)
+    assert main([str(source), str(dest)]) == 1
+    assert capsys.readouterr().out == "second load failed: disk full\n"
+    assert not dest.exists()
