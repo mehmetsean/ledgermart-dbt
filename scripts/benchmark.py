@@ -53,7 +53,7 @@ READING = """
   The build pays for dbt start up and for writing tables. The naive query
   only reads. This is the cost of the layers, and it was measured.
 - Reading a table that is already built and running the naive query are both
-  in the range of 10 to 30 ms here. The gap is at most about 15 ms in the run
+  in the range of 8 to 30 ms here. The gap is at most about 15 ms in the run
   recorded in this file. Which one is faster can change between runs, and no
   significance test was run.
 - The largest case has about thirty thousand journal lines. Across 78 to

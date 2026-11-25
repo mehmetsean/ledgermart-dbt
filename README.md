@@ -59,7 +59,7 @@ tests/test_properties.py runs hypothesis over a seed and a month count: it gener
 
 ## Benchmark
 
-`python scripts/benchmark.py` compares the layered build with one self-contained naive query per report (trial balance, income statement, balance sheet) on synthetic data. It stops if the two differ in any row, then writes [docs/benchmark.md](docs/benchmark.md). In the recorded run on one machine (Apple M4), 3 to 6 seconds for a fresh `dbt run` of a report chain against 10 to 30 milliseconds for the naive query, at 78 to 30814 journal lines. The layered build is slower at every size tried, so the layers are for shared logic and tests, not speed. The growth rate with size is not measured. See [ADR 0015](docs/adr/0015-benchmark.md).
+`python scripts/benchmark.py` compares the layered build with one self-contained naive query per report (trial balance, income statement, balance sheet) on synthetic data. It stops if the two differ in any row, then writes [docs/benchmark.md](docs/benchmark.md). The recorded run on one machine (Apple M4) shows 3 to 6 seconds for a fresh `dbt run` of a report chain against 10 to 30 milliseconds for the naive query, at 78 to 30814 journal lines. The layered build is slower at every size tried, so the layers are for shared logic and tests, not speed. The growth rate with size is not measured. See [ADR 0015](docs/adr/0015-benchmark.md).
 
 ## Check it
 
