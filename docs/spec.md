@@ -4,11 +4,11 @@ Status: the raw loader, the staging views, the intermediate models, the four dim
 
 ## Problem
 
-A reader who wants to see how a ledger is modeled in dbt (chart of accounts, journal lines, AR and AP, bank reconciliation, trial balance, statements) with tests that encode accounting rules needs a small, runnable, documented reference. ledgermart-dbt is planned to turn synthetic bookkeeping tables into a finance star schema on DuckDB. One command (`python scripts/build_site.py`) builds it, runs every dbt test and writes a static docs site. No cloud account is needed.
+A reader who wants to see how a ledger is modeled in dbt (chart of accounts, journal lines, AR and AP, bank reconciliation, trial balance, statements) with tests that encode accounting rules needs a small, runnable, documented reference. ledgermart-dbt turns synthetic bookkeeping tables into a finance star schema on DuckDB (see the status line for what is built). One command (`python scripts/build_site.py`) builds it, runs every dbt test and writes a static docs site. No cloud account is needed.
 
 ## Users
 
-- Analytics engineers and BI developers who want to read a small reference that is planned to run end to end.
+- Analytics engineers and BI developers who want to read a small reference that runs end to end.
 - Trainers who need a runnable example with known data.
 
 ## Planned scope
