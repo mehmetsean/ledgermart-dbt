@@ -1,6 +1,6 @@
 # Design
 
-Status: the raw loader, the staging views, the intermediate models, the four dimensions, the general ledger line fact, the monthly trial balance, the income statement, the balance sheet, the open item facts, the aging reports, the cash bridge fact, the semantic layer file, the vendor snapshot, the audit schema with the test summary, the mutation tests, the property-based and golden tests and the static docs site are built (see README). The rest is planned. This page describes the planned design.
+Status: the raw loader, the staging views, the intermediate models, the four dimensions, the general ledger line fact, the monthly trial balance, the income statement, the balance sheet, the open item facts, the aging reports, the cash bridge fact, the semantic layer file, the vendor snapshot, the audit schema with the test summary, the mutation tests, the property-based and golden tests, the static docs site and the local pipeline runner are built (see README). The rest is planned. This page describes the planned design.
 
 ## Problem
 A reader who wants to see how a ledger is modeled in dbt has to find a small project that runs without a cloud account and checks accounting rules (planned). This project is planned to be that reference, built on synthetic data.
@@ -24,6 +24,9 @@ A reader who wants to see how a ledger is modeled in dbt has to find a small pro
 
 ## Docs site
 `scripts/build_site.py` runs the whole chain once and writes `site/`: three plain HTML pages, one CSS file with the design tokens, and the dbt docs as one file. `src/ledgermart_dbt/site.py` reads the numbers from the built DuckDB file, so no number is typed in a page (ADR 0016).
+
+## Local runner
+`scripts/run_pipeline.py` runs six steps in a fixed order, from synthetic data to the docs site, and stops at the first failure (ADR 0017, [orchestration.md](orchestration.md)). No scheduler was run.
 
 ## Decisions
 See the records in [docs/adr](adr).
