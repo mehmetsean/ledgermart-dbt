@@ -1,0 +1,122 @@
+import importlib.util
+import math
+import re
+from pathlib import Path
+from types import ModuleType
+
+from .dbt_helpers import ROOT
+
+README = (ROOT / "README.md").read_text(encoding="utf-8")
+WORDS = {
+    "one": 1,
+    "two": 2,
+    "three": 3,
+    "four": 4,
+    "five": 5,
+    "six": 6,
+    "seven": 7,
+    "eight": 8,
+    "nine": 9,
+    "ten": 10,
+    "eleven": 11,
+    "twelve": 12,
+    "thirteen": 13,
+}
+
+
+def said(noun: str) -> set[int]:
+    found = re.findall(rf"\b([A-Za-z]+) {noun}\b", README)
+    return {WORDS[w.lower()] for w in found if w.lower() in WORDS}
+
+
+def top_names(path: Path) -> list[str]:
+    text = path.read_text(encoding="utf-8")
+    return re.findall(r"^  - name: (\w+)", text, flags=re.MULTILINE)
+
+
+def script() -> ModuleType:
+    spec = importlib.util.spec_from_file_location(
+        "build_site_readme", ROOT / "scripts" / "build_site.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def bench() -> tuple[list[int], list[float], list[float]]:
+    text = (ROOT / "docs" / "benchmark.md").read_text(encoding="utf-8")
+    lines = [int(n) for n in re.findall(r"size \w+, (\d+) journal lines", text)]
+    rows = re.findall(
+        r"^\| (?:trial balance|income statement|balance sheet) \|(.*)$", text, re.M
+    )
+    cells = [[c.strip() for c in row.strip().strip("|").split("|")] for row in rows]
+    dbt = [float(c[1]) for c in cells]
+    naive = [float(c[4]) for c in cells]
+    assert len(cells) == 3 * len(lines)
+    return lines, dbt, naive
+
+
+def test_singular_test_count_matches_the_folder() -> None:
+    files = list((ROOT / "tests" / "singular").glob("*.sql"))
+    assert files
+    assert said("singular tests") == {len(files)}
+
+
+def test_metric_count_matches_metrics_yml() -> None:
+    names = top_names(ROOT / "models" / "marts" / "metrics.yml")
+    assert names
+    assert said("metrics") == {len(names)}
+
+
+def test_semantic_model_count_matches_the_yml() -> None:
+    names = top_names(ROOT / "models" / "marts" / "semantic_models.yml")
+    assert names
+    assert said("semantic models") == {len(names)}
+
+
+def test_screenshot_count_matches_the_folder() -> None:
+    files = list((ROOT / "docs" / "screenshots").glob("*.png"))
+    assert files
+    assert said("screenshots") == {len(files)}
+
+
+def test_phone_width_matches_the_browser_check() -> None:
+    check = (ROOT / "tools" / "site_check.mjs").read_text(encoding="utf-8")
+    widths = {int(n) for n in re.findall(r"width: (\d+), height", check)}
+    said_px = {int(n) for n in re.findall(r"\b(\d+) px\b", README)}
+    assert said_px
+    assert said_px <= widths
+
+
+def test_build_defaults_match_the_readme() -> None:
+    module = script()
+    args = module.make_parser().parse_args([])
+    found = re.search(r"\(seed (\d+), (\d+) months, (\w+) size\)", README)
+    assert found is not None
+    assert (int(found[1]), int(found[2]), found[3]) == (
+        module.SEED,
+        args.months,
+        args.size,
+    )
+
+
+def test_benchmark_ranges_match_the_benchmark_file() -> None:
+    lines, dbt, naive = bench()
+    low_s, high_s = (int(n) for n in re.findall(r"(\d+) to (\d+) seconds", README)[0])
+    assert (low_s, high_s) == (math.floor(min(dbt)), math.ceil(max(dbt)))
+    low_ms, high_ms = (
+        int(n) for n in re.findall(r"(\d+) to (\d+) milliseconds", README)[0]
+    )
+    assert low_ms == math.floor(min(naive) * 100) * 10
+    assert high_ms == math.ceil(max(naive) * 100) * 10
+    low_l, high_l = (
+        int(n) for n in re.findall(r"(\d+) to (\d+) journal lines", README)[0]
+    )
+    assert (low_l, high_l) == (min(lines), max(lines))
+
+
+def test_thirty_thousand_matches_the_largest_case() -> None:
+    lines, _, _ = bench()
+    assert "about thirty thousand journal lines" in README
+    assert round(max(lines), -4) == 30000
