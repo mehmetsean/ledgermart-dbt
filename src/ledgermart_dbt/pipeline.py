@@ -151,7 +151,7 @@ def run_steps(
             return code
         print(f"step {name}: ok in {clock() - start:.1f} s", flush=True)
     total = clock() - began
-    print(f"pipeline: {len(chosen)} steps ok in {total:.1f} s")
+    print(f"pipeline: ok, steps: {len(chosen)}, total {total:.1f} s")
     return 0
 
 

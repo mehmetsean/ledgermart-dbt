@@ -64,7 +64,7 @@ def test_each_step_prints_one_timing_line(
     assert seen == ORDER
     lines = capsys.readouterr().out.splitlines()
     assert lines[:-1] == [f"step {name}: ok in 1.0 s" for name in ORDER]
-    assert lines[-1] == "pipeline: 6 steps ok in 13.0 s"
+    assert lines[-1] == "pipeline: ok, steps: 6, total 13.0 s"
 
 
 def test_chosen_steps_run_in_pipeline_order_once(tmp_path: Path) -> None:
@@ -370,7 +370,7 @@ def test_full_run_end_to_end_and_again_in_the_same_folder(
     timed = [line for line in out.splitlines() if line.startswith("step ")]
     assert [line.split()[1] for line in timed] == [f"{name}:" for name in ORDER]
     assert all(": ok in " in line for line in timed)
-    assert "pipeline: 6 steps ok in " in out
+    assert "pipeline: ok, steps: 6, total " in out
     built = out.split("step source-freshness: ok")[1].split("step build: ok")[0]
     assert "snapshotted" in built
     assert " ERROR=0 " in built and "Done. PASS=" in built
