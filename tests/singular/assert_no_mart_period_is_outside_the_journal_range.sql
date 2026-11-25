@@ -77,5 +77,8 @@ select
     marts.period
 from marts
 cross join bounds
-where marts.period < bounds.first_period or marts.period > bounds.last_period
+where
+    marts.period is null
+    or marts.period < bounds.first_period
+    or marts.period > bounds.last_period
 group by marts.mart, marts.period
