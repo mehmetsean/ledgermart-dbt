@@ -14,6 +14,18 @@ models:
       +materialized: table
     marts:
       +materialized: table
+    dq:
+      +materialized: view
+
+data_tests:
+  +store_failures: true
+  +schema: audit
+
+on-run-start:
+  - "{{ create_dq_results() }}"
+
+on-run-end:
+  - "{{ save_test_results(results) }}"
 
 flags:
   send_anonymous_usage_stats: false

@@ -70,6 +70,7 @@ def test_every_model_and_column_has_a_description(built: dict[str, Path]) -> Non
         model_names(manifest, "staging")
         + model_names(manifest, "intermediate")
         + model_names(manifest, "marts")
+        + model_names(manifest, "dq")
     )
     con = duckdb.connect(str(built["db"]), read_only=True)
     for name, node in models.items():
@@ -87,7 +88,9 @@ def test_every_model_and_column_has_a_description(built: dict[str, Path]) -> Non
 
 def test_every_source_table_has_freshness_config(built: dict[str, Path]) -> None:
     manifest = read_manifest(built["work"])
-    sources = list(manifest["sources"].values())
+    every = list(manifest["sources"].values())
+    assert sorted(s["source_name"] for s in every) == ["audit"] + ["raw"] * len(TABLES)
+    sources = [s for s in every if s["source_name"] == "raw"]
     assert sorted(s["name"] for s in sources) == sorted(TABLES)
     for item in sources:
         assert item["loaded_at_field"] == "_loaded_at"
