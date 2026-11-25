@@ -1,0 +1,39 @@
+{
+  "ending_cash_cents": {
+    "2025-01-31": 97244758,
+    "2025-02-28": 100733218
+  },
+  "months": 2,
+  "net_income_cents": {
+    "2025-01": 1165203,
+    "2025-02": 8238788
+  },
+  "note": "Synthetic data from synthbiz. All rights reserved by Mehmet Tuzunkan.",
+  "row_counts": {
+    "dim_account": 11,
+    "dim_customer": 6,
+    "dim_date": 59,
+    "dim_vendor": 8,
+    "fct_ap_open_item": 45,
+    "fct_ar_open_item": 26,
+    "fct_cash_bridge_monthly": 2,
+    "fct_gl_line": 178,
+    "fct_trial_balance_monthly": 22,
+    "rpt_ap_aging": 12,
+    "rpt_ar_aging": 12,
+    "rpt_balance_sheet_monthly": 12,
+    "rpt_income_statement_monthly": 12
+  },
+  "seed": 1,
+  "size": "small",
+  "trial_balance_cents": {
+    "2025-01": {
+      "credit": 125166777,
+      "debit": 125166777
+    },
+    "2025-02": {
+      "credit": 26278786,
+      "debit": 26278786
+    }
+  }
+}
