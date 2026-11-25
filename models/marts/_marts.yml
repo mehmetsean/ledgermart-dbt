@@ -137,7 +137,7 @@ models:
           - not_null
 
   - name: dim_vendor
-    description: "One row per vendor, from staging. It shows the current load only. A snapshot for vendor history is planned for a later change. Key of the dimension is vendor_id. Synthetic data."
+    description: "One row per vendor, from staging. It shows the current load only. History is in the snapshot snap_vendor (ADR 0012). Key of the dimension is vendor_id. Synthetic data."
     config:
       contract:
         enforced: true

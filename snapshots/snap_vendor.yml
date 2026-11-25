@@ -1,0 +1,26 @@
+snapshots:
+  - name: snap_vendor
+    description: "History of the vendor master, one row per vendor and version. A row is current while dbt_valid_to is null. A change of vendor_name, category or terms_days closes the old row and opens a new one. History only exists for runs that saw a change: the demo second load is invented (see DATA.md and ADR 0012). Synthetic data."
+    relation: ref('stg_vendors')
+    config:
+      unique_key: vendor_id
+      strategy: check
+      check_cols: [vendor_name, category, terms_days]
+    columns:
+      - name: vendor_id
+        description: "Vendor id."
+        data_tests:
+          - not_null
+      - name: dbt_valid_from
+        description: "Run time when this version was first seen."
+        data_tests:
+          - not_null
+    data_tests:
+      - unique:
+          arguments:
+            column_name: vendor_id
+          config:
+            where: "dbt_valid_to is null"
+      - validity_windows_are_clean:
+          arguments:
+            key: vendor_id
