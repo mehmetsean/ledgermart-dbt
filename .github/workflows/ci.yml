@@ -37,7 +37,7 @@ jobs:
           uv pip install --system -e ".[dev,dbt]"
       - run: ruff check .
       - run: ruff format --check .
-      - run: mypy --strict src scripts/validate_semantic_layer.py scripts/update_golden.py scripts/benchmark.py
+      - run: mypy --strict src scripts/validate_semantic_layer.py scripts/update_golden.py scripts/benchmark.py scripts/build_site.py
       - run: sqlfluff lint --dialect duckdb .
       - run: dbt --version
       - run: pytest
