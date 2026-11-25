@@ -1,3 +1,4 @@
+import importlib.util
 import shutil
 import subprocess
 import sys
@@ -140,8 +141,8 @@ def test_measure_returns_one_result_per_report(loaded: Path, tmp_path: Path) -> 
 
 def test_table_has_a_header_and_one_line_per_result() -> None:
     result = Result("trial balance", 12, 1.5, 0.25, 0.001, 0.01)
-    text = table(2, 300, [result])
-    assert text.startswith("### 2 months, 300 journal lines")
+    text = table("2 months, size small", 300, [result])
+    assert text.startswith("### 2 months, size small, 300 journal lines")
     assert "| trial balance | 12 | 1.500 | 0.250 | 0.0010 | 0.0100 |" in text
     assert text.count("\n") == 5
 
@@ -149,10 +150,26 @@ def test_table_has_a_header_and_one_line_per_result() -> None:
 def test_script_writes_the_benchmark_file(tmp_path: Path) -> None:
     out = tmp_path / "benchmark.md"
     command = [sys.executable, str(ROOT / "scripts" / "benchmark.py")]
-    command += ["--months", "1", "--runs", "1", "--out", str(out)]
+    command += ["--cases", "1:small", "--runs", "1", "--out", str(out)]
     subprocess.run(command, check=True, capture_output=True, cwd=tmp_path)
     text = out.read_text(encoding="utf-8")
     assert "Synthetic data from synthbiz" in text
-    assert "### 1 months, " in text
+    assert "### 1 months, size small, " in text
     for report in REPORTS:
         assert f"| {report.name} |" in text
+
+
+def test_committed_benchmark_file_holds_the_script_text() -> None:
+    spec = importlib.util.spec_from_file_location(
+        "bench_script", ROOT / "scripts" / "benchmark.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    text = (ROOT / "docs" / "benchmark.md").read_text(encoding="utf-8")
+    assert module.COMMANDS in text
+    assert module.READING in text
+    assert module.CASES == ["1:small", "12:small", "12:large", "36:large"]
+    for case in module.CASES:
+        months, size = case.split(":")
+        assert f"### {months} months, size {size}, " in text

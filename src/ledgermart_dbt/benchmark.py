@@ -242,8 +242,8 @@ def measure(raw: Path, work: Path, runs: int) -> list[Result]:
     return [measure_report(raw, work / f"r{n}", r, runs) for n, r in enumerate(REPORTS)]
 
 
-def table(months: int, journal_lines: int, results: list[Result]) -> str:
-    head = f"### {months} months, {journal_lines} journal lines\n\n"
+def table(label: str, journal_lines: int, results: list[Result]) -> str:
+    head = f"### {label}, {journal_lines} journal lines\n\n"
     head += "| Report | Rows | dbt run (s) | Models only (s) "
     head += "| Read built (s) | Naive (s) |\n"
     head += "| --- | ---: | ---: | ---: | ---: | ---: |\n"
