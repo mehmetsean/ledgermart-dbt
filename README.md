@@ -10,7 +10,7 @@ Finance data work needs checks that an accountant would recognize, not only key 
 
 ## Check it
 
-One number to check: build the site with the default settings (seed 1, 12 months, small size). The home page shows 1,432 journal lines in 716 entries, 304 dbt tests passed and 12 of 12 month ends where GL cash ties to the bank.
+Build the site with the default settings (seed 1, 12 months, small size). The home page shows the journal line and entry counts, the number of dbt tests passed and the month ends where GL cash ties to the bank.
 
 1. `uv venv .venv`
 2. `uv pip install --python .venv/bin/python -e ".[dev,dbt]"`
