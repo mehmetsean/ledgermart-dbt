@@ -14,7 +14,7 @@ Seed 1, median of 3 runs. Reports: trial balance, income statement, balance shee
 3. `. .venv/bin/activate && python scripts/benchmark.py`
 
 Options: `--cases 1:small 12:large` picks months and synthbiz size, `--runs 5`
-sets the number of runs, `--out path` sets the file. Set `TZ_SCRATCH` to put the
+sets the number of runs, `--out path` sets the file. Set `TMPDIR` to put the
 temporary data on another disk. The default cases are 1:small, 12:small,
 12:large and 36:large (seed 1).
 

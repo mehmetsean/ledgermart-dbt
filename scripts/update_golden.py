@@ -1,6 +1,5 @@
 import argparse
 import json
-import os
 import subprocess
 import sys
 import tempfile
@@ -41,8 +40,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--check", action="store_true", help="compare, do not write")
     parser.add_argument("--golden", type=Path, default=GOLDEN)
     args = parser.parse_args(argv)
-    scratch = os.environ.get("TZ_SCRATCH")
-    with tempfile.TemporaryDirectory(dir=scratch) as folder:
+    with tempfile.TemporaryDirectory() as folder:
         data = collect(build(Path(folder)))
     if not args.check:
         args.golden.write_text(dump(data), encoding="utf-8")

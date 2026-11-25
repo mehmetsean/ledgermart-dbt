@@ -1,5 +1,4 @@
 import argparse
-import os
 import platform
 import subprocess
 import sys
@@ -29,7 +28,7 @@ COMMANDS = """
 3. `. .venv/bin/activate && python scripts/benchmark.py`
 
 Options: `--cases 1:small 12:large` picks months and synthbiz size, `--runs 5`
-sets the number of runs, `--out path` sets the file. Set `TZ_SCRATCH` to put the
+sets the number of runs, `--out path` sets the file. Set `TMPDIR` to put the
 temporary data on another disk. The default cases are 1:small, 12:small,
 12:large and 36:large (seed 1).
 
@@ -107,7 +106,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, default=OUT)
     args = parser.parse_args(argv)
     parts = []
-    with tempfile.TemporaryDirectory(dir=os.environ.get("TZ_SCRATCH")) as folder:
+    with tempfile.TemporaryDirectory() as folder:
         work = Path(folder)
         for case in args.cases:
             months, size = case.split(":")
