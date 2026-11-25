@@ -1,6 +1,6 @@
 # ledgermart-dbt spec (v0.1)
 
-Status: the raw loader, the staging views, the intermediate models, the four dimensions, the general ledger line fact, the monthly trial balance, the income statement, the balance sheet, the open item facts, the aging reports, the cash bridge fact, the semantic layer file and the vendor snapshot with an invented second load are built (see README). The rest is planned. This spec describes planned behavior. Nothing below is built unless the README says so.
+Status: the raw loader, the staging views, the intermediate models, the four dimensions, the general ledger line fact, the monthly trial balance, the income statement, the balance sheet, the open item facts, the aging reports, the cash bridge fact, the semantic layer file, the vendor snapshot with an invented second load, the audit schema with the test summary and the mutation tests are built (see README). The rest is planned. This spec describes planned behavior. Nothing below is built unless the README says so.
 
 ## Problem
 

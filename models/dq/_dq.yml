@@ -1,0 +1,37 @@
+version: 2
+
+sources:
+  - name: audit
+    description: "Test results written by the on-run-end hook (macros/dq_results.sql)."
+    schema: audit
+    tables:
+      - name: dq_test_results
+        description: "One row per data test, the latest result."
+
+models:
+  - name: dq_test_summary
+    description: "Count of data tests by result: pass, fail, warn, error and skipped. A view over the saved test results, one row for each result, zero counts included."
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: result
+        description: "Test result as dbt reports it."
+        data_type: varchar
+        constraints:
+          - type: not_null
+        data_tests:
+          - unique
+          - accepted_values:
+              arguments:
+                values: [pass, fail, warn, error, skipped]
+      - name: test_count
+        description: "Number of data tests with this result."
+        data_type: bigint
+        constraints:
+          - type: not_null
+      - name: failed_rows
+        description: "Rows stored in the audit schema for the tests with this result."
+        data_type: bigint
+        constraints:
+          - type: not_null

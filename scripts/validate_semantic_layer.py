@@ -19,7 +19,7 @@ METRICS = [
     "total_debits",
 ]
 MIN_SEMANTIC_MODELS = 5
-SINGULAR_TESTS = 11
+SINGULAR_TESTS = 12
 NAME = "semantic_manifest.json"
 
 

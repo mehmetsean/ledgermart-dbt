@@ -14,6 +14,7 @@ MATCH = "assert_trial_balance_matches_gl_line"
 SHEET = "assert_balance_sheet_balances"
 INCOME = "assert_net_income_ties_to_balance_sheet"
 CASH = "assert_gl_cash_ties_to_bank_plus_reconciling_items"
+RANGE = "assert_no_mart_period_is_outside_the_journal_range"
 SINGULAR = [
     ENTRIES,
     BALANCE,
@@ -26,6 +27,7 @@ SINGULAR = [
     "assert_ar_aging_ties_to_open_items",
     "assert_ap_aging_ties_to_open_items",
     CASH,
+    RANGE,
 ]
 FIRST_LINE = "(SELECT min(line_id) FROM raw.journal_lines)"
 
