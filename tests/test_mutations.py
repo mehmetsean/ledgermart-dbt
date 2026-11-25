@@ -106,18 +106,22 @@ def month_ends_from(day: str) -> str:
     )
 
 
-def range_break(mart: str, period: str) -> Mutation:
+def range_break(mart: str, period: str | None) -> Mutation:
     if mart in PERIOD_MARTS:
-        change = f"UPDATE main.{mart} SET period = '{period}'"
+        value = "NULL" if period is None else f"'{period}'"
+        change = f"UPDATE main.{mart} SET period = {value}"
     else:
-        change = f"UPDATE main.{mart} SET month_end = DATE '{period}-28'"
+        value = "NULL" if period is None else f"DATE '{period}-28'"
+        change = f"UPDATE main.{mart} SET month_end = {value}"
+    shown = "NULL" if period is None else f"'{period}'"
+    where = {None: "null", ABOVE: "above", BELOW: "below"}[period]
     return Mutation(
         RANGE,
         table_sql=change,
         key="mart, period",
-        planted=f"SELECT '{mart}', '{period}'",
+        planted=f"SELECT '{mart}', {shown}",
         also=RANGE_ALSO.get(mart, ()),
-        name=f"range_{mart}_{'above' if period == ABOVE else 'below'}",
+        name=f"range_{mart}_{where}",
     )
 
 
@@ -125,6 +129,8 @@ def range_breaks() -> list[Mutation]:
     found = [range_break(m, ABOVE) for m in PERIOD_MARTS + MONTH_END_MARTS]
     found.append(range_break("fct_gl_line", BELOW))
     found.append(range_break("rpt_ar_aging", BELOW))
+    found.append(range_break("fct_gl_line", None))
+    found.append(range_break("rpt_ar_aging", None))
     return found
 
 
