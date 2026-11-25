@@ -250,6 +250,34 @@ def test_revenue_and_expense_by_report_section_equal_the_statement(
     }
 
 
+def test_debits_and_credits_by_account_equal_the_journal_per_account(
+    layer: Path, built: dict[str, Path], tmp_path: Path
+) -> None:
+    table = query_by(
+        layer,
+        built["db"],
+        ["total_debits", "total_credits"],
+        ["account"],
+        tmp_path / "account.csv",
+    )
+    got = {
+        row["account"]: (int(row["total_debits"]), int(row["total_credits"]))
+        for row in table
+    }
+    expected = {
+        str(account): (int(str(debit)), int(str(credit)))
+        for account, debit, credit in rows(
+            built["db"],
+            "SELECT account_id, sum(debit_cents), sum(credit_cents) "
+            "FROM fct_gl_line GROUP BY 1",
+        )
+    }
+    assert len(expected) > 0
+    assert len(got) == len(table)
+    assert any(debit != credit for debit, credit in expected.values())
+    assert got == expected
+
+
 def test_open_ar_by_customer_entity_equals_the_open_items(
     layer: Path, built: dict[str, Path], tmp_path: Path
 ) -> None:
