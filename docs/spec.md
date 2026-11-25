@@ -1,6 +1,6 @@
 # ledgermart-dbt spec (v0.1)
 
-Status: the raw loader, the staging views, the intermediate models, the four dimensions, the general ledger line fact, the monthly trial balance, the income statement, the balance sheet, the open item facts, the aging reports, the cash bridge fact, the semantic layer file, the vendor snapshot with an invented second load, the audit schema with the test summary, the mutation tests and the property-based and golden tests are built (see README). The rest is planned. This spec describes planned behavior. Nothing below is built unless the README says so.
+Status: the raw loader, the staging views, the intermediate models, the four dimensions, the general ledger line fact, the monthly trial balance, the income statement, the balance sheet, the open item facts, the aging reports, the cash bridge fact, the semantic layer file, the vendor snapshot with an invented second load, the audit schema with the test summary, the mutation tests, the property-based and golden tests and the benchmark are built (see README). The rest is planned. This spec describes planned behavior. Nothing below is built unless the README says so.
 
 ## Problem
 
@@ -59,11 +59,11 @@ See [docs/design.md](design.md) and [docs/adr](adr). In short: DuckDB is used fo
 
 ## Complexity
 
-With N journal lines, A accounts, P periods and I open invoices, the planned costs are: staging is planned to be a scan, O(N). The entry totals are planned as one hash aggregate, O(N). The trial balance is built as one aggregate plus a window sum over a grid of accounts and months, O(A P log P) per the sort, not measured, and the open item facts and aging reports are built as projections and one hash aggregate over I open item rows, O(I + 6 P), not measured (ADR 0009). The costs above are not measured.
+With N journal lines, A accounts, P periods and I open invoices, the planned costs are: staging is planned to be a scan, O(N). The entry totals are planned as one hash aggregate, O(N). The trial balance is built as one aggregate plus a window sum over a grid of accounts and months, O(A P log P) per the sort, and the open item facts and aging reports are built as projections and one hash aggregate over I open item rows, O(I + 6 P) (ADR 0009). None of these costs is measured. The benchmark (below) covers 78 to 30814 journal lines, and the times do not grow with size at that range, so it shows no growth rate. The naive report queries are O(N + A P log P) by the same reading, not measured either (ADR 0015).
 
 ## Benchmark
 
-Planned: a script that compares the layered build with one self-contained naive query per report, asserts the results are equal row for row, and then reports wall time on generated data at several sizes. The result is planned to be published either way, with the machine and the commands. The layered build may not be faster at small sizes. This is planned to be measured, not assumed.
+Built: `python scripts/benchmark.py`. For the trial balance, the income statement and the balance sheet it compares the layered build with one self-contained naive query per report on the raw tables (DuckDB), checks that the results are equal row for row (a difference stops the run), and writes the median of three runs at four sizes to [docs/benchmark.md](benchmark.md), with the machine and the commands. In the recorded run the layered build is slower than the naive query at every size, so no speed claim is made for the layers (ADR 0015).
 
 ## Liability
 
@@ -77,5 +77,5 @@ All rights reserved by Mehmet Tuzunkan. See the README. Third-party parts keep t
 
 - Only DuckDB is planned to be tested, on one fictional company.
 - The snapshot history comes from an invented change set of three vendor changes, not from real vendor changes. Only vendors are snapshotted.
-- Benchmark numbers are planned to come from generated data on one machine.
+- Benchmark numbers come from generated data on one machine, at most about thirty thousand journal lines.
 - The semantic layer file is validated only with the pinned version, and only on DuckDB.
