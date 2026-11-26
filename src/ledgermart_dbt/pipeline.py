@@ -1,5 +1,8 @@
 import argparse
+import hashlib
+import json
 import os
+import stat
 import subprocess
 import sys
 import tempfile
@@ -9,7 +12,7 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
-from ledgermart_dbt.loader import load_raw
+from ledgermart_dbt.loader import PATH_RULE, bad_path, load_raw
 from ledgermart_dbt.site import write_site
 
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -22,7 +25,16 @@ SIZES = ["small", "medium", "large"]
 DEFAULT_MONTHS = 12
 DEFAULT_SIZE = "small"
 MAX_ERROR = 500
-OUTPUTS = ["source", "source.owner", "pipeline.duckdb", "target", "logs", "site"]
+OUTPUTS = [
+    "source",
+    "source.owner",
+    "pipeline.duckdb",
+    "pipeline.duckdb.wal",
+    "pipeline.duckdb.tmp",
+    "target",
+    "logs",
+    "site",
+]
 
 
 class StepError(Exception):
@@ -55,13 +67,15 @@ def shown(text: str) -> str:
 
 
 def generate_command(out: Path, months: int, size: str) -> list[str]:
-    command = [sys.executable, "-m", "synthbiz", "generate", "--seed", str(SEED)]
+    command = [sys.executable, "-P", "-m", "synthbiz", "generate"]
+    command += ["--seed", str(SEED)]
     return command + ["--months", str(months), "--size", size, "--out", str(out)]
 
 
 def dbt_env(db: Path, work: Path) -> dict[str, str]:
+    paths = [str(DBT.parent), os.environ.get("PATH", "")]
     return {
-        "PATH": str(DBT.parent) + os.pathsep + os.environ.get("PATH", ""),
+        "PATH": os.pathsep.join(path for path in paths if path),
         "LEDGERMART_DB": str(db),
         "DBT_PROJECT_DIR": str(ROOT),
         "DBT_PROFILES_DIR": str(ROOT / "profiles" / "duckdb"),
@@ -82,16 +96,32 @@ def dbt(config: Config, *args: str) -> None:
     run([str(DBT), *args], dbt_env(config.db, config.work))
 
 
+def marker(manifest: bytes) -> bytes:
+    return hashlib.sha256(manifest).hexdigest().encode("ascii") + b"\n"
+
+
+def owned(source: Path, owner: Path) -> bool:
+    manifest = source / "manifest.json"
+    if not owner.is_file() or not manifest.is_file():
+        return False
+    data = manifest.read_bytes()
+    if owner.read_bytes() != marker(data):
+        return False
+    try:
+        parsed = json.loads(data)
+    except ValueError:
+        return False
+    return isinstance(parsed, dict) and parsed.get("synthetic") is True
+
+
 def generate(config: Config) -> None:
     source = config.source
     owner = config.work / "source.owner"
-    empty = not source.exists() or (source.is_dir() and not any(source.iterdir()))
-    if empty:
-        owner.write_text("source/ is written by run_pipeline.py\n", encoding="utf-8")
     command = generate_command(source, config.months, config.size)
-    if owner.is_file():
+    if owned(source, owner):
         command.append("--force")
     run(command, dict(os.environ))
+    owner.write_bytes(marker((source / "manifest.json").read_bytes()))
 
 
 def load(config: Config) -> None:
@@ -151,7 +181,8 @@ def run_steps(
             return code
         print(f"step {name}: ok in {clock() - start:.1f} s", flush=True)
     total = clock() - began
-    print(f"pipeline: ok, steps: {len(chosen)}, total {total:.1f} s")
+    done = f"pipeline: ok, steps: {len(chosen)}, total {total:.1f} s"
+    print(done, flush=True)
     return 0
 
 
@@ -169,10 +200,17 @@ def months_arg(text: str, low: int = MIN_MONTHS) -> int:
     return value
 
 
+def path_arg(text: str) -> Path:
+    try:
+        return Path(text).expanduser()
+    except RuntimeError:
+        raise argparse.ArgumentTypeError(f"unknown user in path: {text!r}") from None
+
+
 def work_arg(text: str) -> Path:
     if not text.strip():
         raise argparse.ArgumentTypeError("work folder must not be blank")
-    return Path(text)
+    return path_arg(text)
 
 
 def make_parser() -> argparse.ArgumentParser:
@@ -191,27 +229,60 @@ def make_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--steps",
         nargs="+",
+        action="extend",
         choices=list(STEPS),
-        default=list(STEPS),
-        help="steps to run, always in pipeline order",
+        help="steps to run, default all, always in pipeline order",
     )
     return parser
+
+
+def file_mode(path: Path) -> int:
+    try:
+        return os.lstat(path).st_mode
+    except FileNotFoundError:
+        return 0
+
+
+def stop_walk(error: OSError) -> None:
+    raise error
+
+
+def linked_paths(work: Path) -> list[str]:
+    found = []
+    for name in OUTPUTS:
+        top = work / name
+        mode = file_mode(top)
+        if stat.S_ISLNK(mode):
+            found.append(name)
+        if not stat.S_ISDIR(mode):
+            continue
+        for folder, folders, files in os.walk(top, onerror=stop_walk):
+            for item in sorted(folders + files):
+                path = Path(folder) / item
+                if stat.S_ISLNK(file_mode(path)):
+                    found.append(str(path.relative_to(work)))
+    return found
+
+
+def fail(text: str) -> int:
+    print(f"pipeline failed: {text}", file=sys.stderr)
+    return 1
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = make_parser().parse_args(argv)
     try:
-        work = args.work or Path(tempfile.mkdtemp(prefix="ledgermart-"))
-        work = work.resolve()
+        work = (args.work or Path(tempfile.gettempdir())).resolve()
+        if bad_path(work):
+            return fail(f"work {PATH_RULE}: {shown(str(work))}")
+        if args.work is None:
+            work = Path(tempfile.mkdtemp(prefix="ledgermart-", dir=work))
         work.mkdir(parents=True, exist_ok=True)
+        linked = linked_paths(work)
     except (OSError, RuntimeError) as error:
-        text = shown(str(error))
-        print(f"pipeline failed: cannot use the work folder: {text}", file=sys.stderr)
-        return 1
-    linked = [name for name in OUTPUTS if (work / name).is_symlink()]
+        return fail(f"cannot use the work folder: {shown(str(error))}")
     if linked:
-        text = ", ".join(linked)
-        print(f"pipeline failed: linked work path: {text}", file=sys.stderr)
-        return 1
+        return fail(f"linked work path: {shown(', '.join(linked))}")
     print(f"work folder: {shown(str(work))}", flush=True)
-    return run_steps(Config(work, args.months, args.size), args.steps)
+    config = Config(work, args.months, args.size)
+    return run_steps(config, args.steps or list(STEPS))

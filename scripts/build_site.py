@@ -6,7 +6,7 @@ import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 
-from ledgermart_dbt.loader import load_raw
+from ledgermart_dbt.loader import LoaderError, load_raw
 from ledgermart_dbt.pipeline import (
     DBT,
     DEFAULT_MONTHS,
@@ -15,6 +15,7 @@ from ledgermart_dbt.pipeline import (
     dbt_env,
     generate_command,
     months_arg,
+    path_arg,
 )
 from ledgermart_dbt.site import SiteError, write_site
 
@@ -41,7 +42,7 @@ def build(out: Path, months: int, size: str, work: Path) -> list[Path]:
 
 def make_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Build the static docs site.")
-    parser.add_argument("--out", type=Path, default=ROOT / "site")
+    parser.add_argument("--out", type=path_arg, default=ROOT / "site")
     parser.add_argument("--months", type=months_arg, default=DEFAULT_MONTHS)
     parser.add_argument("--size", choices=SIZES, default=DEFAULT_SIZE)
     return parser
@@ -52,7 +53,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     with tempfile.TemporaryDirectory() as folder:
         try:
             files = build(args.out, args.months, args.size, Path(folder))
-        except SiteError as error:
+        except (LoaderError, SiteError) as error:
             raise SystemExit(f"site build failed: {error}") from None
     print(f"site written to {args.out} ({len(files)} files)")
     print(f"open {args.out / 'index.html'}")

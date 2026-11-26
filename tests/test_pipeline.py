@@ -1,9 +1,12 @@
+import json
+import os
 import re
 import subprocess
 import sys
 import tempfile
 from collections.abc import Callable
 from datetime import datetime
+from hashlib import sha256
 from itertools import count
 from pathlib import Path
 
@@ -94,7 +97,7 @@ def test_other_errors_exit_one_with_escaped_short_text(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     seen: list[str] = []
-    error = ValueError("bad\x1b[31m‮" + "a" * 2000)
+    error = ValueError("bad\x1b[31m\u202e" + "a" * 2000)
     steps = recorder(seen, {"load-raw": error})
     assert pipeline.run_steps(config(tmp_path), ORDER, steps) == 1
     assert seen == ["generate", "load-raw"]
@@ -144,6 +147,7 @@ def test_dbt_steps_call_these_commands_in_order(
 
     monkeypatch.setattr(pipeline, "run", fake_run)
     monkeypatch.setattr(pipeline, "write_site", fake_site)
+    monkeypatch.setenv("PATH", "/somewhere/bin")
     names = ORDER[2:]
     assert pipeline.run_steps(config(tmp_path), names) == 0
     assert calls == [
@@ -154,11 +158,17 @@ def test_dbt_steps_call_these_commands_in_order(
         ["docs", "generate", "--static"],
     ]
     db = tmp_path / "pipeline.duckdb"
-    for env in envs:
-        assert env["LEDGERMART_DB"] == str(db)
-        assert env["DBT_PROJECT_DIR"] == str(ROOT)
-        assert env["DBT_TARGET_PATH"] == str(tmp_path / "target")
-        assert env["DBT_LOG_PATH"] == str(tmp_path / "logs")
+    bin_folder = str(Path(sys.executable).parent)
+    expected = {
+        "PATH": bin_folder + os.pathsep + "/somewhere/bin",
+        "LEDGERMART_DB": str(db),
+        "DBT_PROJECT_DIR": str(ROOT),
+        "DBT_PROFILES_DIR": str(ROOT / "profiles" / "duckdb"),
+        "DBT_TARGET_PATH": str(tmp_path / "target"),
+        "DBT_LOG_PATH": str(tmp_path / "logs"),
+        "DBT_PARTIAL_PARSE": "false",
+    }
+    assert envs == [expected] * 5
     html = tmp_path / "target" / "static_index.html"
     assert sites == [(db, tmp_path / "site", html)]
 
@@ -182,6 +192,157 @@ def test_generate_leaves_a_folder_it_did_not_make(extra: str, tmp_path: Path) ->
         assert stop.value.code == 1
     assert [p.name for p in source.iterdir()] == [extra]
     assert (source / extra).read_text(encoding="utf-8") == "mine"
+
+
+@pytest.mark.parametrize("value", [None, ""])
+def test_dbt_path_has_no_empty_entry(
+    value: str | None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    if value is None:
+        monkeypatch.delenv("PATH", raising=False)
+    else:
+        monkeypatch.setenv("PATH", value)
+    env = pipeline.dbt_env(tmp_path / "db", tmp_path)
+    assert env["PATH"] == str(Path(sys.executable).parent)
+
+
+def fake_synthbiz(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
+    calls: list[list[str]] = []
+    monkeypatch.setattr(pipeline, "run", lambda command, env: calls.append(command))
+    return calls
+
+
+def digest(path: Path) -> str:
+    return sha256(path.read_bytes()).hexdigest() + "\n"
+
+
+def test_the_marker_holds_the_manifest_hash(tmp_path: Path) -> None:
+    pipeline.generate(config(tmp_path))
+    marker = (tmp_path / "source.owner").read_text(encoding="utf-8")
+    assert marker == digest(tmp_path / "source" / "manifest.json")
+    pipeline.generate(config(tmp_path, months=2))
+    again = (tmp_path / "source.owner").read_text(encoding="utf-8")
+    assert again == digest(tmp_path / "source" / "manifest.json")
+    assert again != marker
+
+
+def test_a_failed_first_generate_writes_no_marker(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(command: list[str], env: dict[str, str]) -> None:
+        raise StepError(1, "command failed: x")
+
+    monkeypatch.setattr(pipeline, "run", fail)
+    with pytest.raises(StepError, match=re.escape("command failed: x")):
+        pipeline.generate(config(tmp_path))
+    assert not (tmp_path / "source.owner").exists()
+
+
+@pytest.mark.parametrize(
+    "manifest,marker",
+    [
+        (None, "anything\n"),
+        ('{"synthetic": true}', None),
+        ('{"synthetic": true}', "source/ is written by run_pipeline.py\n"),
+        ('{"synthetic": true}', "0" * 64 + "\n"),
+        ('{"synthetic": false}', "match"),
+        ('{"synthetic": "true"}', "match"),
+        ('{"synthetic": 1}', "match"),
+        ("{}", "match"),
+        ("[true]", "match"),
+        ("not json", "match"),
+    ],
+)
+def test_a_marker_over_foreign_content_gets_no_force(
+    manifest: str | None,
+    marker: str | None,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[list[str]] = []
+
+    def refuse(command: list[str], env: dict[str, str]) -> None:
+        calls.append(command)
+        raise StepError(1, "command failed: x")
+
+    monkeypatch.setattr(pipeline, "run", refuse)
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "vendors.csv").write_text("mine", encoding="utf-8")
+    if manifest is not None:
+        (source / "manifest.json").write_text(manifest, encoding="utf-8")
+    if marker == "match":
+        marker = digest(source / "manifest.json")
+    if marker is not None:
+        (tmp_path / "source.owner").write_text(marker, encoding="utf-8")
+    with pytest.raises(StepError, match=re.escape("command failed: x")):
+        pipeline.generate(config(tmp_path))
+    assert len(calls) == 1
+    assert "--force" not in calls[0]
+    owner = tmp_path / "source.owner"
+    assert (owner.read_text(encoding="utf-8") if owner.exists() else None) == marker
+
+
+def test_a_matching_marker_gets_force(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = fake_synthbiz(monkeypatch)
+    source = tmp_path / "source"
+    source.mkdir()
+    manifest = source / "manifest.json"
+    manifest.write_text(json.dumps({"synthetic": True}), encoding="utf-8")
+    (tmp_path / "source.owner").write_text(digest(manifest), encoding="utf-8")
+    pipeline.generate(config(tmp_path))
+    assert calls[0][-1] == "--force"
+
+
+def test_a_stale_marker_does_not_replace_foreign_files(tmp_path: Path) -> None:
+    pipeline.generate(config(tmp_path))
+    source = tmp_path / "source"
+    for path in source.iterdir():
+        path.unlink()
+    (source / "vendors.csv").write_text("mine", encoding="utf-8")
+    (source / "manifest.json").write_text('{"synthetic": true}', encoding="utf-8")
+    with pytest.raises(StepError, match="^command failed: "):
+        pipeline.generate(config(tmp_path))
+    assert (source / "vendors.csv").read_text(encoding="utf-8") == "mine"
+
+
+def test_a_later_run_replaces_edited_source_files(tmp_path: Path) -> None:
+    pipeline.generate(config(tmp_path))
+    vendors = tmp_path / "source" / "vendors.csv"
+    first = vendors.read_bytes()
+    vendors.write_text("edited", encoding="utf-8")
+    note = tmp_path / "source" / "notes.txt"
+    note.write_text("mine", encoding="utf-8")
+    pipeline.generate(config(tmp_path))
+    assert vendors.read_bytes() == first
+    assert note.read_text(encoding="utf-8") == "mine"
+
+
+def test_synthbiz_is_not_imported_from_the_current_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    planted = tmp_path / "synthbiz"
+    planted.mkdir()
+    (planted / "__init__.py").write_text("", encoding="utf-8")
+    code = "open('planted-ran', 'w').close()\n"
+    (planted / "__main__.py").write_text(code, encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    pipeline.generate(config(tmp_path / "work"))
+    assert not (tmp_path / "planted-ran").exists()
+    assert (tmp_path / "work" / "source" / "manifest.json").is_file()
+
+
+def test_every_synthbiz_call_in_the_repo_is_isolated() -> None:
+    found = 0
+    for folder in ("src", "scripts", "tests"):
+        for path in sorted((ROOT / folder).rglob("*.py")):
+            text = path.read_text(encoding="utf-8")
+            calls = re.findall(r'((?:"-P",\s*)?)"-m",\s*"synthbiz"', text)
+            assert all(calls), path
+            found += len(calls)
+    assert found > 5
 
 
 def capture(monkeypatch: pytest.MonkeyPatch) -> list[Config]:
@@ -228,9 +389,145 @@ def test_main_passes_months_size_and_steps(
     assert [(c.months, c.size) for c in seen] == [(months, "medium")] * 2
 
 
+def test_repeated_steps_options_add_up(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[str] = []
+    monkeypatch.setattr(pipeline, "STEPS", recorder(seen, {}))
+    args = ["--work", str(tmp_path), "--steps", "build", "--steps", "load-raw"]
+    assert pipeline.main(args) == 0
+    assert seen == ["load-raw", "build"]
+    seen.clear()
+    assert pipeline.main(["--work", str(tmp_path)]) == 0
+    assert seen == ORDER
+
+
+@pytest.mark.parametrize("char", ["*", "?", "[", "]", "#", "\\"])
+@pytest.mark.parametrize("place", ["last", "parent", "link", "temp"])
+def test_main_refuses_special_characters_in_the_work_path(
+    char: str,
+    place: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    seen = capture(monkeypatch)
+    odd = tmp_path / f"a{char}b"
+    args = ["--work", str(odd)]
+    if place == "parent":
+        args = ["--work", str(odd / "work")]
+    if place == "link":
+        odd.mkdir()
+        (tmp_path / "plain").symlink_to(odd)
+        args = ["--work", str(tmp_path / "plain" / "work")]
+    if place == "temp":
+        odd.mkdir()
+        monkeypatch.setattr(tempfile, "tempdir", str(odd))
+        args = []
+    before = sorted(tmp_path.rglob("*"))
+    assert pipeline.main(args) == 1
+    assert seen == []
+    out = capsys.readouterr()
+    assert out.out == ""
+    start = "pipeline failed: work path must not contain * ? [ ] # or a backslash: "
+    assert out.err.startswith(start)
+    assert sorted(tmp_path.rglob("*")) == before
+
+
+def test_main_expands_a_leading_tilde(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen = capture(monkeypatch)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.chdir(tmp_path)
+    assert pipeline.main(["--work", "~/run"]) == 0
+    assert seen[0].work == tmp_path.resolve() / "home" / "run"
+    assert not (tmp_path / "~").exists()
+
+
+@pytest.mark.parametrize("nested", ["logs/dbt.log", "target/run/deep"])
+@pytest.mark.parametrize("kind", ["file", "folder", "dangling"])
+def test_main_refuses_a_link_below_an_output_folder(
+    nested: str,
+    kind: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    seen = capture(monkeypatch)
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / "file").write_text("mine", encoding="utf-8")
+    work = tmp_path / "work"
+    link = work / nested
+    link.parent.mkdir(parents=True)
+    aim = {"file": "file", "folder": ".", "dangling": "none"}[kind]
+    link.symlink_to(other / aim)
+    assert pipeline.main(["--work", str(work)]) == 1
+    assert seen == []
+    err = capsys.readouterr().err
+    assert err == f"pipeline failed: linked work path: {nested}\n"
+    assert [p.name for p in other.iterdir()] == ["file"]
+    assert (other / "file").read_text(encoding="utf-8") == "mine"
+
+
+@pytest.mark.parametrize("folder", ["source", "site", "pipeline.duckdb.tmp"])
+def test_main_refuses_a_link_in_the_other_output_folders(
+    folder: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    seen = capture(monkeypatch)
+    (tmp_path / folder).mkdir()
+    (tmp_path / folder / "a\x1bb").symlink_to(tmp_path / "none")
+    assert pipeline.main(["--work", str(tmp_path)]) == 1
+    assert seen == []
+    err = capsys.readouterr().err
+    assert err == f"pipeline failed: linked work path: {folder}/a\\x1bb\n"
+
+
+@pytest.mark.parametrize("locked", [".", "logs", "target/inner"])
+@pytest.mark.parametrize("mode", [0o000, 0o600])
+def test_main_reports_a_permission_error(
+    locked: str,
+    mode: int,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    if os.geteuid() == 0:
+        pytest.skip("root ignores file modes")
+    seen = capture(monkeypatch)
+    work = tmp_path / "work\x1bname"
+    folder = work / locked
+    (folder / "below").mkdir(parents=True)
+    folder.chmod(mode)
+    try:
+        code = pipeline.main(["--work", str(work)])
+    finally:
+        folder.chmod(0o700)
+    assert code == 1
+    assert seen == []
+    err = capsys.readouterr().err
+    assert err.startswith("pipeline failed: cannot use the work folder: ")
+    assert "Permission denied" in err
+    assert "x1bname" in err
+    assert "\x1b" not in err
+
+
 @pytest.mark.parametrize(
     "name",
-    ["source", "source.owner", "pipeline.duckdb", "target", "logs", "site"],
+    [
+        "source",
+        "source.owner",
+        "pipeline.duckdb",
+        "pipeline.duckdb.wal",
+        "pipeline.duckdb.tmp",
+        "target",
+        "logs",
+        "site",
+    ],
 )
 def test_main_refuses_a_linked_output_path(
     name: str,
@@ -306,6 +603,7 @@ def test_an_empty_table_fails_source_freshness(
         (["--size", "huge"], "invalid choice: 'huge'"),
         (["--steps", "deploy"], "invalid choice: 'deploy'"),
         (["--steps"], "expected at least one argument"),
+        (["--work", "~no-such-user-here/x"], "unknown user in path"),
     ],
 )
 def test_main_usage_errors_exit_two(
@@ -334,6 +632,44 @@ def test_script_returns_the_exit_code_of_a_failed_step(tmp_path: Path) -> None:
     assert done.returncode == 1
     assert "step load-raw: failed (exit 1)" in done.stdout
     assert "step load-raw: LoaderError: missing file schema.json" in done.stderr
+
+
+def test_piped_output_keeps_timing_lines_and_child_output_in_order(
+    tmp_path: Path,
+) -> None:
+    script = str(ROOT / "scripts" / "run_pipeline.py")
+    command = [sys.executable, script, "--work", "w", "--months", "2"]
+    command += ["--steps", "generate", "load-raw", "source-freshness"]
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONUNBUFFERED"}
+    done = subprocess.run(
+        command,
+        cwd=tmp_path,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        timeout=300,
+    )
+    assert done.returncode == 0, done.stdout
+    marks = [
+        "work folder: ",
+        "Wrote ",
+        "step generate: ok",
+        "step load-raw: ok",
+        "Running with dbt=",
+        "step source-freshness: ok",
+        "pipeline: ok",
+    ]
+    places = [done.stdout.index(mark) for mark in marks]
+    assert places == sorted(places), done.stdout
+
+
+def snapshot_keys(db: Path) -> set[tuple[str, datetime]]:
+    con = duckdb.connect(str(db), read_only=True)
+    sql = "select dbt_scd_id, dbt_valid_from from snap_vendor"
+    rows = con.execute(sql).fetchall()
+    con.close()
+    return {(str(row[0]), row[1]) for row in rows}
 
 
 def test_stale_data_stops_at_source_freshness(
@@ -382,9 +718,12 @@ def test_full_run_end_to_end_and_again_in_the_same_folder(
     raw, fact, vendors = counts(work / "pipeline.duckdb")
     assert raw == fact > 0
     assert vendors > 0
+    history = snapshot_keys(work / "pipeline.duckdb")
+    assert len(history) == vendors
 
     assert pipeline.main(["--work", "run", "--months", "2"]) == 0
     smaller, fact_again, vendors_again = counts(work / "pipeline.duckdb")
     assert 0 < smaller == fact_again < raw
     assert vendors_again == vendors
+    assert snapshot_keys(work / "pipeline.duckdb") == history
     assert sorted(p.name for p in tmp_path.iterdir()) == ["run"]

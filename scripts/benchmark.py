@@ -10,6 +10,7 @@ import duckdb
 
 from ledgermart_dbt.benchmark import REPORTS, measure, table
 from ledgermart_dbt.loader import load_raw
+from ledgermart_dbt.pipeline import path_arg
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "benchmark.md"
@@ -78,8 +79,9 @@ READING = """
 def make_raw(work: Path, months: int, size: str) -> tuple[Path, int]:
     name = f"{months}{size}"
     source = work / f"source{name}"
-    command = [sys.executable, "-m", "synthbiz", "generate", "--seed", str(SEED)]
-    command += ["--months", str(months), "--size", size, "--out", str(source)]
+    command = [sys.executable, "-P", "-m", "synthbiz", "generate"]
+    command += ["--seed", str(SEED), "--months", str(months)]
+    command += ["--size", size, "--out", str(source)]
     subprocess.run(command, check=True, capture_output=True)
     raw = work / f"raw{name}.duckdb"
     load_raw(source, raw)
@@ -96,19 +98,29 @@ def machine() -> str:
     )
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def make_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Compare layered and naive reports.")
-    parser.add_argument("--cases", nargs="+", default=CASES, help="months:size")
+    parser.add_argument("--cases", nargs="+", action="extend", help="months:size")
     parser.add_argument(
         "--machine", default="", help="extra text, for example the chip"
     )
     parser.add_argument("--runs", type=int, default=3)
-    parser.add_argument("--out", type=Path, default=OUT)
-    args = parser.parse_args(argv)
+    parser.add_argument("--out", type=path_arg, default=OUT)
+    return parser
+
+
+def cases(args: argparse.Namespace) -> list[str]:
+    chosen: list[str] = args.cases or CASES
+    return chosen
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = make_parser().parse_args(argv)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
     parts = []
     with tempfile.TemporaryDirectory() as folder:
         work = Path(folder)
-        for case in args.cases:
+        for case in cases(args):
             months, size = case.split(":")
             raw, count = make_raw(work, int(months), size)
             results = measure(raw, work / f"run{months}{size}", args.runs)
