@@ -212,6 +212,7 @@ def dbt_run(db: Path, work: Path, model: str) -> float:
         "DBT_TARGET_PATH": str(work / "target"),
         "DBT_LOG_PATH": str(work / "logs"),
         "DBT_PARTIAL_PARSE": "false",
+        "DBT_SEND_ANONYMOUS_USAGE_STATS": "false",
     }
     command = [str(DBT), "run", "--select", f"+{model}"]
     subprocess.run(command, env=env, check=True, capture_output=True)

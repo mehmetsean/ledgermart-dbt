@@ -75,6 +75,7 @@ def validate(project: Path, db: Path, bin_dir: Path | None = None) -> list[str]:
     env = dict(os.environ)
     env["LEDGERMART_DB"] = str(db)
     env["DBT_PROFILES_DIR"] = str(ROOT / "profiles" / "duckdb")
+    env["DBT_SEND_ANONYMOUS_USAGE_STATS"] = "false"
     tools = bin_dir or Path(sys.executable).parent
     try:
         run_tool(tools, "dbt", ["parse"], project, env)

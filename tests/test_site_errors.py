@@ -109,6 +109,20 @@ def test_linked_docs_folder_is_refused(tmp_path: Path) -> None:
     assert list(real.iterdir()) == []
 
 
+def test_roundabout_out_path_still_checks_links(tmp_path: Path) -> None:
+    db, docs, out = build(tmp_path.resolve())
+    real = tmp_path / "real"
+    real.mkdir()
+    out.mkdir()
+    (out / "dbt-docs").symlink_to(real, target_is_directory=True)
+    roundabout = out / "missing" / ".."
+    message = f"refusing a linked folder: {out / 'dbt-docs'}"
+    with pytest.raises(SiteError, match=re.escape(message)):
+        write_site(db, roundabout, docs)
+    assert list(real.iterdir()) == []
+    assert not (out / "missing").exists()
+
+
 @pytest.mark.parametrize("name", FILES)
 def test_linked_file_is_refused_and_target_untouched(tmp_path: Path, name: str) -> None:
     db, docs, out = build(tmp_path)

@@ -70,6 +70,7 @@ def run_tool(
     env = dict(os.environ)
     env["LEDGERMART_DB"] = str(db)
     env["DBT_PROFILES_DIR"] = str(ROOT / "profiles" / "duckdb")
+    env["DBT_SEND_ANONYMOUS_USAGE_STATS"] = "false"
     return subprocess.run(
         [str(BIN / tool), *args],
         cwd=project,

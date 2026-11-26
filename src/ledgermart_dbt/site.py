@@ -367,6 +367,9 @@ def write_site(db: Path, out: Path, docs_html: Path) -> list[Path]:
     data = collect(db)
     if not docs_html.is_file():
         raise SiteError(f"dbt docs file not found: {docs_html}")
+    if out.is_symlink():
+        raise SiteError(f"refusing a linked folder: {out}")
+    out = out.resolve()
     docs = out / "dbt-docs"
     for folder in (out, docs):
         if folder.is_symlink():

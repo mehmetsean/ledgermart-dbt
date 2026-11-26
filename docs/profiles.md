@@ -6,6 +6,8 @@ Only DuckDB is tested (`profiles/duckdb/profiles.yml`). The two files below were
 
 The files hold no credentials. Every connection value is read from an environment variable with no default. Do not write a value into the file.
 
+dbt replaces the value of a variable whose name starts with `DBT_ENV_SECRET` with `*****` in its logs ([dbt env_var](https://docs.getdbt.com/reference/dbt-jinja-functions/env_var), read on 2026-11-25). The names below do not use that prefix, so do not expect that masking for them.
+
 The key names follow the dbt setup pages for [Snowflake](https://docs.getdbt.com/docs/local/connect-data-platform/snowflake-setup) and [Databricks](https://docs.getdbt.com/docs/local/connect-data-platform/databricks-setup), read on 2026-11-25.
 
 ## How to try one (not run)

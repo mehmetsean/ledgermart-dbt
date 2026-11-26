@@ -167,6 +167,7 @@ def test_dbt_steps_call_these_commands_in_order(
         "DBT_TARGET_PATH": str(tmp_path / "target"),
         "DBT_LOG_PATH": str(tmp_path / "logs"),
         "DBT_PARTIAL_PARSE": "false",
+        "DBT_SEND_ANONYMOUS_USAGE_STATS": "false",
     }
     assert envs == [expected] * 5
     html = tmp_path / "target" / "static_index.html"

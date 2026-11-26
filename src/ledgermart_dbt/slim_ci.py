@@ -6,7 +6,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from ledgermart_dbt.loader import PATH_RULE, bad_path
+from ledgermart_dbt.loader import PATH_RULE, bad_path, linked_side_files
 from ledgermart_dbt.pipeline import (
     DBT,
     ROOT,
@@ -66,19 +66,34 @@ def check_state(state: Path) -> None:
         raise StateError(f"manifest.json is not a dbt manifest: {path}")
 
 
-def check_database(db: Path) -> None:
+def inside(path: Path, folder: Path) -> bool:
+    return any(
+        part.exists() and part.samefile(folder) for part in (path, *path.parents)
+    )
+
+
+def check_database(db: Path, state: Path) -> Path:
     if db.is_symlink() or not db.is_file():
         raise StateError(f"database is not a regular file: {db}")
+    full = db.resolve()
+    if inside(full, state):
+        raise StateError(f"database is inside the state folder: {db}")
+    for side in linked_side_files(full):
+        raise StateError(f"linked database side file: {side}")
+    return full
 
 
-def check_out(out: Path, state: Path) -> None:
-    for folder in (out, *out.parents):
-        if folder.exists() and folder.samefile(state):
-            raise StateError(f"output folder is in the state folder: {out}")
-    if out.is_symlink() or (out.exists() and not out.is_dir()):
+def check_out(out: Path, state: Path) -> Path:
+    if out.is_symlink():
         raise StateError(f"output is not a folder: {out}")
-    if out.exists() and any(out.iterdir()):
+    full = out.resolve()
+    if inside(full, state):
+        raise StateError(f"output folder is in the state folder: {out}")
+    if full.exists() and not full.is_dir():
+        raise StateError(f"output is not a folder: {out}")
+    if full.exists() and any(full.iterdir()):
         raise StateError(f"output folder is not empty: {out}")
+    return full
 
 
 def check_project(project: Path) -> None:
@@ -101,13 +116,16 @@ def slim_build(state: Path, db: Path, out: Path, project: Path) -> None:
     for name, path in named.items():
         check_pattern(name, path)
     check_state(state)
-    check_database(db)
-    check_out(out, state)
+    full_db = check_database(db, state)
+    full_out = check_out(out, state)
     check_project(project)
-    out.mkdir(parents=True, exist_ok=True)
-    env = dbt_env(db.resolve(), out.resolve())
+    full_out.mkdir(parents=True, exist_ok=True)
+    env = dbt_env(full_db, full_out)
     env["DBT_PROJECT_DIR"] = str(project.resolve())
-    run([str(DBT), *slim_command(state.resolve())], env)
+    try:
+        run([str(DBT), *slim_command(state.resolve())], env)
+    except OSError as error:
+        raise StateError(f"could not start dbt: {error}") from None
 
 
 def folder_arg(text: str) -> Path:

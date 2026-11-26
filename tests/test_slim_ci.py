@@ -10,7 +10,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ledgermart_dbt.loader import PATH_RULE
+from ledgermart_dbt.loader import PATH_RULE, LoaderError, load_raw
 from ledgermart_dbt.pipeline import StepError
 from ledgermart_dbt.slim_ci import (
     MAX_MANIFEST,
@@ -147,6 +147,50 @@ def test_empty_database_fails(built: dict[str, Path], tmp_path: Path) -> None:
     errors = [str(r["message"]) for r in results if r["status"] == "error"]
     assert errors
     assert all("because the relation doesn't exist" in text for text in errors)
+
+
+def test_changed_input_data_selects_nothing(
+    built: dict[str, Path], tmp_path: Path
+) -> None:
+    db = copy_database(built, tmp_path / "ci")
+    con = duckdb.connect(str(db))
+    con.execute("update raw.journal_lines set memo = 'changed input'")
+    con.close()
+    assert run_slim(built["work"] / "target", db, tmp_path / "out") == 0
+    assert ran(tmp_path / "out") == {}
+
+
+def test_changed_incremental_model_rewrites_old_periods(
+    built: dict[str, Path], tmp_path: Path
+) -> None:
+    project = changed_project(tmp_path / "project", "")
+    path = project / "models" / "marts" / "fct_gl_line.sql"
+    text = path.read_text("utf-8")
+    assert "lines.memo," in text
+    new = "case when length(lines.line_id) > 2 then 'changed' "
+    new += "else lines.memo end as memo,"
+    path.write_text(text.replace("lines.memo,", new), "utf-8")
+    db = copy_database(built, tmp_path / "ci")
+    con = duckdb.connect(str(db))
+    con.execute(
+        "insert into fct_gl_line select * replace "
+        "('later' as line_id, '2099-01' as period) from fct_gl_line limit 1"
+    )
+    con.close()
+    old_rows = (
+        "select count(*), count(*) filter (where memo = 'changed') from fct_gl_line "
+        "where period = (select min(period) from fct_gl_line)"
+    )
+    con = duckdb.connect(str(db), read_only=True)
+    before = con.execute(old_rows).fetchall()[0]
+    con.close()
+    assert before[0] > 0 and before[1] == 0
+    code = run_slim(built["work"] / "target", db, tmp_path / "out", project)
+    con = duckdb.connect(str(db), read_only=True)
+    after = con.execute(old_rows).fetchall()[0]
+    con.close()
+    assert after == (before[0], before[0])
+    assert code == 0
 
 
 def test_dbt_exit_code_is_passed_on(
@@ -308,9 +352,12 @@ def test_bad_manifest(
 
 
 @pytest.mark.parametrize("extra,ok", [(0, True), (1, False)])
-def test_manifest_size_limit(folders: dict[str, Path], extra: int, ok: bool) -> None:
+def test_manifest_size_limit(
+    folders: dict[str, Path], monkeypatch: pytest.MonkeyPatch, extra: int, ok: bool
+) -> None:
+    monkeypatch.setattr("ledgermart_dbt.slim_ci.MAX_MANIFEST", 1000)
     data = json.dumps(GOOD).encode()
-    make_state(folders["state"], data.ljust(MAX_MANIFEST + extra))
+    make_state(folders["state"], data.ljust(1000 + extra))
     if ok:
         check_state(folders["state"])
     else:
@@ -375,6 +422,169 @@ def test_output_inside_the_state_folder(
     text = refused(capsys, folders["state"], folders["db"], out)
     assert text == f"slim ci failed: output folder is in the state folder: {out}"
     assert [p.name for p in folders["state"].iterdir()] == ["manifest.json"]
+
+
+def everything(root: Path) -> list[str]:
+    return sorted(str(path.relative_to(root)) for path in root.rglob("*"))
+
+
+def no_run(command: list[str], env: dict[str, str]) -> None:
+    raise AssertionError("dbt must not start")
+
+
+@pytest.mark.parametrize(
+    "start,out,reason",
+    [
+        (".", "prod/target/../zz/..", "output folder is not empty"),
+        (".", "prod/zz/..", "output folder is not empty"),
+        (".", "zz/..", "output folder is not empty"),
+        (".", "prod/target/zz/..", "output folder is in the state folder"),
+        (".", "x/../prod/target/new", "output folder is in the state folder"),
+        (".", "link", "output is not a folder"),
+        (".", "link/new", "output folder is in the state folder"),
+        (".", "link/..", "output folder is in the state folder"),
+        ("prod/target", "new", "output folder is in the state folder"),
+        ("prod/target", ".", "output folder is in the state folder"),
+        ("prod/target/sub", "..", "output folder is in the state folder"),
+    ],
+)
+def test_roundabout_output_paths_write_nothing(
+    folders: dict[str, Path],
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    start: str,
+    out: str,
+    reason: str,
+) -> None:
+    root = folders["root"]
+    state = make_state(root / "prod" / "target", json.dumps(GOOD).encode())
+    (state / "sub").mkdir()
+    (root / "link").symlink_to(state / "sub")
+    monkeypatch.setattr("ledgermart_dbt.slim_ci.run", no_run)
+    monkeypatch.chdir(root / start)
+    before = everything(root)
+    manifest = (state / "manifest.json").read_bytes()
+    text = refused(capsys, state, folders["db"], Path(out))
+    assert text == f"slim ci failed: {reason}: {Path(out)}"
+    assert everything(root) == before
+    assert (state / "manifest.json").read_bytes() == manifest
+
+
+def test_resolved_output_is_what_dbt_gets(
+    folders: dict[str, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: dict[str, str] = {}
+
+    def keep(command: list[str], env: dict[str, str]) -> None:
+        seen.update(env)
+
+    monkeypatch.setattr("ledgermart_dbt.slim_ci.run", keep)
+    root = folders["root"]
+    out = root / "missing" / ".." / "new"
+    assert run_slim(folders["state"], folders["db"], out) == 0
+    assert seen["DBT_TARGET_PATH"] == str(root / "new" / "target")
+    assert seen["DBT_LOG_PATH"] == str(root / "new" / "logs")
+    assert seen["DBT_SEND_ANONYMOUS_USAGE_STATS"] == "false"
+    assert (root / "new").is_dir()
+    assert not (root / "missing").exists()
+
+
+def other_spelling(root: Path, kind: str) -> Path:
+    if kind == "case":
+        if not (root / "STATE").exists():
+            pytest.skip("file names are case sensitive here")
+        return root / "STATE"
+    (root / "alias").symlink_to(root, target_is_directory=True)
+    return root / "alias" / "state"
+
+
+@pytest.mark.parametrize("kind", ["case", "linked parent"])
+def test_output_in_state_under_another_spelling(
+    folders: dict[str, Path],
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    kind: str,
+) -> None:
+    monkeypatch.setattr("ledgermart_dbt.slim_ci.run", no_run)
+    spelled = other_spelling(folders["root"], kind)
+    if kind == "case":
+        state, out = folders["state"], spelled / "new"
+    else:
+        state, out = spelled, folders["state"] / "new"
+    text = refused(capsys, state, folders["db"], out)
+    assert text == f"slim ci failed: output folder is in the state folder: {out}"
+    assert [p.name for p in folders["state"].iterdir()] == ["manifest.json"]
+
+
+@pytest.mark.parametrize("kind", ["plain", "case", "linked parent"])
+def test_database_inside_the_state_folder(
+    folders: dict[str, Path],
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    kind: str,
+) -> None:
+    monkeypatch.setattr("ledgermart_dbt.slim_ci.run", no_run)
+    real = folders["state"] / "ci.duckdb"
+    real.write_bytes(b"")
+    state, db = folders["state"], real
+    if kind == "case":
+        db = other_spelling(folders["root"], kind) / "ci.duckdb"
+    elif kind == "linked parent":
+        state = other_spelling(folders["root"], kind)
+    text = refused(capsys, state, db, folders["out"])
+    assert text == f"slim ci failed: database is inside the state folder: {db}"
+    assert not folders["out"].exists()
+
+
+def link_side_file(root: Path, db: Path, kind: str) -> Path:
+    victim = root / "victim"
+    victim.write_text("keep", "utf-8")
+    if kind == "inside":
+        folder = db.with_name(db.name + ".tmp")
+        folder.mkdir()
+        side = folder / "part"
+    else:
+        side = db.with_name(db.name + kind)
+    side.symlink_to(victim)
+    return side
+
+
+@pytest.mark.parametrize("kind", [".wal", ".tmp", "inside"])
+def test_linked_database_side_file(
+    folders: dict[str, Path],
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    kind: str,
+) -> None:
+    monkeypatch.setattr("ledgermart_dbt.slim_ci.run", no_run)
+    side = link_side_file(folders["root"], folders["db"], kind)
+    text = refused(capsys, folders["state"], folders["db"], folders["out"])
+    assert text == f"slim ci failed: linked database side file: {side}"
+    assert not folders["out"].exists()
+
+
+@pytest.mark.parametrize("kind", [".wal", ".tmp", "inside"])
+def test_loader_refuses_a_linked_side_file(tmp_path: Path, kind: str) -> None:
+    root = tmp_path.resolve()
+    db = root / "load.duckdb"
+    side = link_side_file(root, db, kind)
+    message = f"linked database side file: {ascii(str(side))}"
+    with pytest.raises(LoaderError, match=re.escape(message)):
+        load_raw(root, db)
+    assert not db.exists()
+    assert (root / "victim").read_text("utf-8") == "keep"
+
+
+def test_dbt_that_cannot_start(
+    folders: dict[str, Path],
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    missing = folders["root"] / "no-dbt"
+    monkeypatch.setattr("ledgermart_dbt.slim_ci.DBT", missing)
+    text = refused(capsys, folders["state"], folders["db"], folders["out"])
+    assert text.startswith("slim ci failed: could not start dbt: ")
+    assert str(missing) in text
 
 
 def test_project_without_dbt_file(

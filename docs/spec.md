@@ -1,6 +1,6 @@
 # ledgermart-dbt spec (v0.1)
 
-Status: the raw loader, the staging views, the intermediate models, the four dimensions, the general ledger line fact, the monthly trial balance, the income statement, the balance sheet, the open item facts, the aging reports, the cash bridge fact, the semantic layer file, the vendor snapshot with an invented second load, the audit schema with the test summary, the mutation tests, the property-based and golden tests, the benchmark, the static docs site, the local pipeline runner, the slim CI script and the Snowflake and Databricks profile files (never run on a real service) are built (see README). The rest is planned. This spec describes planned behavior. Nothing below is built unless the README says so.
+Status: the raw loader, the staging views, the intermediate models, the four dimensions, the general ledger line fact, the monthly trial balance, the income statement, the balance sheet, the open item facts, the aging reports, the cash bridge fact, the semantic layer file, the vendor snapshot with an invented second load, the audit schema with the test summary, the mutation tests, the property-based and golden tests, the benchmark, the static docs site, the local pipeline runner, the slim CI script and the Snowflake and Databricks profile files (never run on a real service) are built (see README). The rest is planned.
 
 ## Problem
 
@@ -11,9 +11,9 @@ A reader who wants to see how a ledger is modeled in dbt (chart of accounts, jou
 - Analytics engineers and BI developers who want to read a small reference that runs end to end.
 - Trainers who need a runnable example with known data.
 
-## Planned scope
+## Scope
 
-Stack: dbt-core, dbt-duckdb, sqlfluff, pre-commit, pytest and a pinned commit of synthbiz (see DATA.md). Python 3.11 or newer is planned, and tests are planned to run only on the local Python version.
+Stack: dbt-core, dbt-duckdb, sqlfluff, pre-commit, pytest and a pinned commit of synthbiz (see DATA.md). Python 3.11 or newer is required (pyproject.toml), and the checks run on one Python version.
 
 Input. Synthetic CSV tables for a chart of accounts, journal lines, vendors, customers, AP invoices and payments, AR invoices and receipts, bank transactions and reconciling items, plus a labels file of planted anomalies. A loader script (scripts/load_raw.py) writes them to a raw schema with load time and source hash columns. The labels file is planned to be used by tests that prove the data quality checks see planted problems. stg_labels (built, see models/staging) already reads it. It is planned never to feed a mart.
 
@@ -29,7 +29,7 @@ Layers.
    - Reports: monthly income statement and monthly balance sheet, AR aging and AP aging are built.
 4. Semantic layer, built, see models/marts: `semantic_models.yml` and `metrics.yml` with five semantic models (trial balance, income statement, AR open items, AP open items, cash bridge) and eight metrics (revenue, operating expense, net income, open AR, open AP, ending cash, total debits, total credits). The entities are account, period, customer and vendor. It is pinned to dbt-core 1.12.7 with dbt-metricflow 0.16.0 and validated with `dbt parse` and `mf validate-configs` (scripts/validate_semantic_layer.py, ADR 0011).
 
-Planned tests.
+Tests.
 
 - Generic tests on keys: unique, not null, relationships, accepted values. Built for the staging models (see models/staging/_staging.yml), for the dimensions, for `fct_gl_line` and for `fct_trial_balance_monthly` (models/marts/_marts.yml). The dimensions also have relationships tests from the intermediate models to `dim_date` and `dim_account`.
 - Singular tests for accounting rules (tests/singular). Built: every journal entry balances; trial balance debits equal credits per period; trial balance totals per period equal those of `fct_gl_line`; no journal line points to an unknown account; assets equal liabilities plus equity at each month end, where equity includes the NET_INCOME_TO_DATE row; cumulative net income on the income statement equals the balance sheet row. Built: the AR and AP open items equal their control accounts at each month end, and each aging report equals its fact. Built: GL cash equals the bank balance plus the reconciling items at each month end and equals the trial balance closing of the CASH accounts.
@@ -44,7 +44,7 @@ Docs site, built (ADR 0016): `python scripts/build_site.py` generates synthetic 
 
 Orchestration, built (ADR 0017): `scripts/run_pipeline.py` runs generate, load raw, snapshot, source freshness, build and docs generate in that order, stops at the first failure with its exit code and prints one timing line per step. The Make targets `data`, `build`, `test`, `docs`, `bench` and `all` sit next to `setup` and `check`. [orchestration.md](orchestration.md) maps the steps to Airflow and Dagster tasks in text. No scheduler was run.
 
-Slim CI, built (ADR 0018): `scripts/slim_ci.py` runs `dbt build --select state:modified+ --defer --state <folder> --full-refresh` against two local artifact folders and a copy of the database. tests/test_slim_ci.py checks the selection and the refused inputs. See [ci.md](ci.md). No remote artifact store was used.
+Slim CI, built (ADR 0018): `scripts/slim_ci.py` runs `dbt build --select state:modified+ --defer --state <folder> --full-refresh`, which builds the selected models and runs their tests. Its inputs are one local state folder with the production manifest and a copy of the database. A second folder takes the output. `--defer` gives no benefit in this setup: every parent must be in the database copy, and no tested run succeeds because of it. tests/test_slim_ci.py checks the selection and the refused inputs. See [ci.md](ci.md). No remote artifact store was used.
 
 Profiles. DuckDB is the only tested profile. Snowflake and Databricks profile files are built as documentation only, with environment variables and no credentials in the repo (see [profiles.md](profiles.md)). They were never run on a real service.
 
@@ -54,16 +54,16 @@ Profiles. DuckDB is the only tested profile. Snowflake and Databricks profile fi
 - No budget, forecasting, consolidation, FX, intercompany, payroll or tax.
 - No anomaly detection product.
 - No real or employer data and no real ERP schema.
-- No claim that the models fit any real ledger. They are planned to fit the synthetic tables only.
+- No claim that the models fit any real ledger. They are built and tested on the synthetic tables only.
 - No outside code contributions.
 
 ## Design choices
 
-See [docs/design.md](design.md) and [docs/adr](adr). In short: DuckDB is used for a no-account build, a Python loader fills the raw layer, money is kept in integer cents and layered models so shared logic is planned to be written and tested once.
+See [docs/design.md](design.md) and [docs/adr](adr). In short: DuckDB is used for a no-account build, a Python loader fills the raw layer, money is kept in integer cents and layered models so shared logic is written and tested once.
 
 ## Complexity
 
-With N journal lines, A accounts, P periods and I open invoices, the planned costs are: staging is planned to be a scan, O(N). The entry totals are planned as one hash aggregate, O(N). The trial balance is built as one aggregate plus a window sum over a grid of accounts and months, O(A P log P) per the sort, and the open item facts and aging reports are built as projections and one hash aggregate over I open item rows, O(I + 6 P) (ADR 0009). None of these costs is measured. The benchmark (below) covers 78 to 30814 journal lines, and the times show no clear growth with size at that range, so it shows no growth rate. The naive report queries are O(N + A P log P) by the same reading, not measured either (ADR 0015).
+With N journal lines, A accounts, P periods and I open invoices, the expected costs are: staging is a scan, O(N). The entry totals are one hash aggregate, O(N). The trial balance is built as one aggregate plus a window sum over a grid of accounts and months, O(A P log P) per the sort, and the open item facts and aging reports are built as projections and one hash aggregate over I open item rows, O(I + 6 P) (ADR 0009). None of these costs is measured. The benchmark (below) covers 78 to 30814 journal lines, and the times show no clear growth with size at that range, so it shows no growth rate. The naive report queries are O(N + A P log P) by the same reading, not measured either (ADR 0015).
 
 ## Benchmark
 
@@ -71,7 +71,7 @@ Built: `python scripts/benchmark.py`. For the trial balance, the income statemen
 
 ## Liability
 
-Decision support only. Not legal, tax, accounting or assurance advice. No guarantee of compliance. The models are planned to be a teaching and reference design on synthetic data. They are planned not to be a certified chart of accounts, GAAP or IFRS guidance, or a close or compliance tool. Output is called an analysis.
+Decision support only. Not legal, tax, accounting or assurance advice. No guarantee of compliance. The models are a teaching and reference design on synthetic data. They are not a certified chart of accounts, GAAP or IFRS guidance, or a close or compliance tool. Output is called an analysis.
 
 ## License
 
@@ -79,7 +79,7 @@ All rights reserved by Mehmet Tuzunkan. See the README. Third-party parts keep t
 
 ## Honest limits
 
-- Only DuckDB is planned to be tested, on one fictional company.
+- Only DuckDB is tested, on one fictional company.
 - The snapshot history comes from an invented change set of three vendor changes, not from real vendor changes. Only vendors are snapshotted.
 - Benchmark numbers come from generated data on one machine, at most about thirty thousand journal lines.
 - The semantic layer file is validated only with the pinned version, and only on DuckDB.

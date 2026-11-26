@@ -1,16 +1,16 @@
 # Design
 
-Status: the raw loader, the staging views, the intermediate models, the four dimensions, the general ledger line fact, the monthly trial balance, the income statement, the balance sheet, the open item facts, the aging reports, the cash bridge fact, the semantic layer file, the vendor snapshot with an invented second load, the audit schema with the test summary, the mutation tests, the property-based and golden tests, the benchmark, the static docs site, the local pipeline runner, the slim CI script and the Snowflake and Databricks profile files (never run on a real service) are built (see README). The rest is planned. This page describes the planned design.
+Status: the raw loader, the staging views, the intermediate models, the four dimensions, the general ledger line fact, the monthly trial balance, the income statement, the balance sheet, the open item facts, the aging reports, the cash bridge fact, the semantic layer file, the vendor snapshot with an invented second load, the audit schema with the test summary, the mutation tests, the property-based and golden tests, the benchmark, the static docs site, the local pipeline runner, the slim CI script and the Snowflake and Databricks profile files (never run on a real service) are built (see README). The rest is planned.
 
 ## Problem
-A reader who wants to see how a ledger is modeled in dbt has to find a small project that runs without a cloud account and checks accounting rules (planned). This project is planned to be that reference, built on synthetic data.
+A reader who wants to see how a ledger is modeled in dbt needs a small project that runs without a cloud account and checks accounting rules. This project is built for that, on synthetic data.
 
 ## Constraints
-- It is planned to run on a laptop with no account, with CI on the same code path.
-- Every claim in the docs is planned to have a command that checks it.
-- It is planned to be small enough to read in a short session.
+- It runs on a laptop with no account, and CI runs the same check commands.
+- The aim is a command that checks each claim in the docs.
+- The aim is a project small enough to read in a short session.
 
-## Planned layers
+## Layers
 1. Raw tables loaded by a small Python script (scripts/load_raw.py), which adds a load time and a source hash to every row.
 2. Staging views, one per source table, no joins. Built: rename, cast and trim, money stays in integer cents, descriptions and generic tests on every model.
 3. Intermediate tables for shared logic. Built: signed amounts (`int_journal_lines_enriched`), entry totals, month ends, open AR and AP items per month end, and the cash bridge per month end. Open items and the bridge compare dates by posting date, and keep only invoices with a non-zero open amount. Lines with an unknown account are kept with a null signed amount, so the staging relationship test is the one that flags them.
@@ -29,7 +29,7 @@ A reader who wants to see how a ledger is modeled in dbt has to find a small pro
 `scripts/run_pipeline.py` runs six steps in a fixed order, from synthetic data to the docs site, and stops at the first failure (ADR 0017, [orchestration.md](orchestration.md)). No scheduler was run.
 
 ## Slim CI
-`scripts/slim_ci.py` builds the changed models and their children on a copy of the database, with the production artifacts in a local folder (ADR 0018, [ci.md](ci.md)).
+`scripts/slim_ci.py` builds the changed models and their children on a copy of the database, with the production manifest in a local state folder, and runs their tests (ADR 0018, [ci.md](ci.md)).
 
 ## Profiles
 DuckDB is the tested profile. The Snowflake and Databricks files were never run on a real service ([profiles.md](profiles.md)).
