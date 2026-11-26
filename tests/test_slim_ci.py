@@ -417,7 +417,17 @@ def test_missing_database(
     assert text == f"slim ci failed: database is not a regular file: {db}"
 
 
-@pytest.mark.parametrize("name", [*(f"{s}.duckdb" for s in SCHEMAS), "AUDIT.db", "raw"])
+@pytest.mark.parametrize(
+    "name",
+    [
+        *(f"{s}.duckdb" for s in (*SCHEMAS, "system", "temp")),
+        "AUDIT.db",
+        "raw",
+        "raw.prod.duckdb",
+        ".main.duckdb",
+        "audit.v2.duckdb",
+    ],
+)
 def test_database_named_like_a_schema(
     folders: dict[str, Path],
     capsys: pytest.CaptureFixture[str],
@@ -428,7 +438,7 @@ def test_database_named_like_a_schema(
     db = folders["root"] / name
     db.write_bytes(b"")
     text = refused(capsys, folders["state"], db, folders["out"])
-    assert text == f"slim ci failed: database name is also a schema name: {db}"
+    assert text == f"slim ci failed: database name is taken by dbt or DuckDB: {db}"
     assert not folders["out"].exists()
 
 
@@ -442,21 +452,23 @@ def test_schema_names_are_the_project_schemas(built: dict[str, Path]) -> None:
     assert sorted(row[0] for row in rows) == sorted(SCHEMAS)
 
 
+@pytest.mark.parametrize("end", [".wal", ".wal.checkpoint", ".wal.recovery"])
 @pytest.mark.parametrize("kind", ["file", "folder"])
 def test_database_with_a_wal_file(
     folders: dict[str, Path],
     capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
     kind: str,
+    end: str,
 ) -> None:
     monkeypatch.setattr("ledgermart_dbt.slim_ci.run", no_run)
-    wal = folders["db"].with_name(folders["db"].name + ".wal")
+    wal = folders["db"].with_name(folders["db"].name + end)
     if kind == "file":
         wal.write_bytes(b"x")
     else:
         wal.mkdir()
     text = refused(capsys, folders["state"], folders["db"], folders["out"])
-    message = f"database has a .wal file, close it cleanly first: {folders['db']}"
+    message = f"database has a {end} file, close it cleanly first: {folders['db']}"
     assert text == f"slim ci failed: {message}"
     assert not folders["out"].exists()
 
@@ -765,3 +777,18 @@ def test_wrong_arguments(
     err = capsys.readouterr().err
     assert message in err
     assert "\x1b" not in err
+
+
+@pytest.mark.parametrize("end", [".wal", ".WAL.checkpoint", ".tmp", ".wal/run"])
+def test_out_on_a_database_side_path(
+    folders: dict[str, Path],
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    end: str,
+) -> None:
+    monkeypatch.setattr("ledgermart_dbt.slim_ci.run", no_run)
+    db = folders["db"]
+    out = db.parent / (db.name + end)
+    text = refused(capsys, folders["state"], db, out)
+    assert text == f"slim ci failed: output folder is a database side file path: {out}"
+    assert not out.exists()

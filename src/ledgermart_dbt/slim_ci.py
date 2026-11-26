@@ -20,6 +20,9 @@ from ledgermart_dbt.pipeline import (
 
 MAX_MANIFEST = 100_000_000
 SCHEMAS = ("main", "raw", "audit")
+CATALOGS = ("system", "temp")
+WAL_ENDS = (".wal", ".wal.checkpoint", ".wal.recovery")
+SIDE_ENDS = (*WAL_ENDS, ".tmp")
 
 
 class StateError(Exception):
@@ -80,21 +83,31 @@ def check_database(db: Path, state: Path) -> Path:
     full = db.resolve()
     if inside(full, state):
         raise StateError(f"database is inside the state folder: {db}")
-    if full.stem.lower() in SCHEMAS:
-        raise StateError(f"database name is also a schema name: {db}")
+    if full.name.lstrip(".").split(".")[0].lower() in (*SCHEMAS, *CATALOGS):
+        raise StateError(f"database name is taken by dbt or DuckDB: {db}")
     for side in linked_side_files(full):
         raise StateError(f"linked database side file: {side}")
-    if os.path.lexists(full.with_name(full.name + ".wal")):
-        raise StateError(f"database has a .wal file, close it cleanly first: {db}")
+    for end in WAL_ENDS:
+        if os.path.lexists(full.with_name(full.name + end)):
+            raise StateError(f"database has a {end} file, close it cleanly first: {db}")
     return full
 
 
-def check_out(out: Path, state: Path) -> Path:
+def side_path(path: Path, db: Path) -> bool:
+    parts = {str(part).casefold() for part in (path, *path.parents)}
+    return any(
+        str(db.with_name(db.name + end)).casefold() in parts for end in SIDE_ENDS
+    )
+
+
+def check_out(out: Path, state: Path, db: Path) -> Path:
     if names_link(out):
         raise StateError(f"output is not a folder: {out}")
     full = out.resolve()
     if inside(full, state):
         raise StateError(f"output folder is in the state folder: {out}")
+    if side_path(full, db):
+        raise StateError(f"output folder is a database side file path: {out}")
     if full.exists() and not full.is_dir():
         raise StateError(f"output is not a folder: {out}")
     if full.exists() and any(full.iterdir()):
@@ -123,7 +136,7 @@ def slim_build(state: Path, db: Path, out: Path, project: Path) -> None:
         check_pattern(name, path)
     check_state(state)
     full_db = check_database(db, state)
-    full_out = check_out(out, state)
+    full_out = check_out(out, state, full_db)
     check_project(project)
     full_out.mkdir(parents=True, exist_ok=True)
     copy = full_out / "database" / full_db.name

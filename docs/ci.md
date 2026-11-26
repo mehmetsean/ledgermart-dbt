@@ -34,11 +34,11 @@ The run writes `database/` (the copy), `target/` (the new artifacts) and `logs/`
 ### Rules of the script
 
 - `--state` must be a folder, not a symbolic link, with a `manifest.json` that is a regular file, at most 100 MB, and a dbt manifest.
-- `--db` must be an existing regular file outside the state folder, not a symbolic link. Its `.tmp`, `.wal.checkpoint` and `.wal.recovery` side files must not be symbolic links or hold any.
-- `--db` is refused when a `.wal` file or folder lies next to it. A database that was not closed cleanly keeps recent changes in that file, and a copy of the main file alone would miss them. Close every program that uses the database first.
-- `--db` is refused when its name without the extension is `main`, `raw` or `audit` (in any case). DuckDB names the database after the file, and the project has schemas with these names, so dbt cannot tell the database from the schema.
+- `--db` must be an existing regular file outside the state folder, not a symbolic link. A `.tmp` side folder or file next to it must not be a symbolic link or hold one.
+- `--db` is refused when a `.wal`, `.wal.checkpoint` or `.wal.recovery` file or folder lies next to it. A database that was not closed cleanly can keep recent changes there, and a copy of the main file alone would miss them. Close every program that uses the database first. The script cannot detect a program that still has the database open.
+- `--db` is refused when the part of its file name before the first dot, with leading dots ignored, is `main`, `raw`, `audit`, `system` or `temp` (in any case). The database is named after that part. The project has schemas called `main`, `raw` and `audit`, and DuckDB uses `system` and `temp` itself.
 - The state folder and `--db` must come from the same production run. The script cannot check this.
-- `--out` is refused when the path as given is a symbolic link, or when it is one after `.` and `..` are removed from its text. A symbolic link used as a parent folder is followed. The resolved path must be new or an empty folder, and must not be the state folder or lie inside it. dbt writes a new `manifest.json`, and this keeps the production one.
+- `--out` is refused when the path as given is a symbolic link, or when it is one after `.` and `..` are removed from its text. A symbolic link used as a parent folder is followed. The resolved path must be new or an empty folder, and must not be the state folder or lie inside it. It must also not be, or lie inside, the path of a side file of `--db`. dbt writes a new `manifest.json`, and this keeps the production one.
 - `--project` picks another project folder. The default is the repo, and the profile is always `profiles/duckdb`. The script runs from a repo checkout.
 - No path may hold `*`, `?`, `[`, `]`, `#` or a backslash.
 - The script deletes nothing.
