@@ -199,3 +199,37 @@ def test_committed_synthetic_numbers_are_named(name: str) -> None:
     record = (ROOT / "docs" / "benchmark.md").read_text(encoding="utf-8")
     assert data["note"] in record
 
+
+def test_check_it_shows_the_home_screenshot() -> None:
+    part = README.split("## Check it")[1].split("\n## ")[0]
+    assert re.search(r"!\[[^\]]+\]\(docs/screenshots/site-home\.png\)", part)
+
+
+def test_relative_links_in_the_readme_exist() -> None:
+    links = re.findall(r"\]\(([^)#]+)\)", README)
+    local = [link for link in links if not link.startswith("https://")]
+    assert "docs/screenshots/site-home.png" in local
+    for link in local:
+        assert (ROOT / link).exists(), link
+
+
+def test_not_built_items_sit_under_one_bullet() -> None:
+    part = README.split("## Honest limits")[1].split("\n## ")[0]
+    assert part.count("Not built") == 1
+    group = part.split("\n- Not built:\n")[1].split("\n- ")[0]
+    items = group.strip("\n").split("\n")
+    assert len(items) == 9
+    assert all(item.startswith("  - ") for item in items)
+
+
+def test_browser_check_setup_is_pinned_and_listed() -> None:
+    pins = re.findall(r"playwright@([\d.]+)", README)
+    assert len(pins) == 1
+    folder = "build/browser-check"
+    assert f"npm install --prefix {folder} playwright@{pins[0]}" in README
+    assert f"{folder}/node_modules/.bin/playwright install chromium" in README
+    assert f'BROWSER_CHECK_DIR="$PWD/{folder}" pytest' in README
+    assert "build/" in (ROOT / ".gitignore").read_text(encoding="utf-8").split()
+    notices = (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
+    for name in ("playwright", "playwright-core"):
+        assert f"- {name} {pins[0]}: Apache-2.0" in notices

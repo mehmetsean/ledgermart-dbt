@@ -23,6 +23,13 @@ hatchling 1.33.0 is the build backend and is not installed in the check environm
 
 synthbiz, pinned to commit e60de62 (own repo, all rights reserved), is a dev dependency that generates the input data. Check the license: `gh api "repos/mehmetsean/synthbiz/contents/LICENSE?ref=e60de623bba11135dac1794a8e883bcc9b02face" --jq .content | base64 -d | head -1` prints the copyright line.
 
+The optional browser check uses Playwright. It is not a dependency of the package, CI does not install it, and nothing of it is stored in this repo. The setup steps in README.md install these two packages, with the licenses their package.json files list:
+
+- playwright 1.64.1: Apache-2.0
+- playwright-core 1.64.1: Apache-2.0
+
+Check after step 1: `grep '"license"' build/browser-check/node_modules/playwright/package.json build/browser-check/node_modules/playwright-core/package.json`. The browser that step 2 downloads keeps its own licenses, which are not listed here.
+
 One dbt package is used by one test. `dbt deps` downloads it into `dbt_packages/` (not stored in this repo). It is pinned in packages.yml and package-lock.yml and keeps its own license:
 
 - dbt_utils 1.4.1: Apache-2.0
