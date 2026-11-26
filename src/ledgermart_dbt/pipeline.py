@@ -31,6 +31,8 @@ OUTPUTS = [
     "pipeline.duckdb",
     "pipeline.duckdb.wal",
     "pipeline.duckdb.tmp",
+    "pipeline.duckdb.wal.checkpoint",
+    "pipeline.duckdb.wal.recovery",
     "target",
     "logs",
     "site",

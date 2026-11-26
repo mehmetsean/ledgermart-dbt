@@ -528,6 +528,8 @@ def test_main_reports_a_permission_error(
         "pipeline.duckdb",
         "pipeline.duckdb.wal",
         "pipeline.duckdb.tmp",
+        "pipeline.duckdb.wal.checkpoint",
+        "pipeline.duckdb.wal.recovery",
         "target",
         "logs",
         "site",

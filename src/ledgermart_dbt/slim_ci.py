@@ -54,7 +54,7 @@ def is_manifest(parsed: object) -> bool:
 
 
 def check_state(state: Path) -> None:
-    if state.is_symlink():
+    if names_link(state):
         raise StateError(f"state folder is a link: {state}")
     if not state.exists():
         raise StateError(f"state folder not found: {state}")
@@ -79,7 +79,7 @@ def inside(path: Path, folder: Path) -> bool:
 
 
 def check_database(db: Path, state: Path) -> Path:
-    if db.is_symlink() or not db.is_file():
+    if names_link(db) or not db.is_file():
         raise StateError(f"database is not a regular file: {db}")
     full = db.resolve()
     if inside(full, state):
