@@ -111,6 +111,7 @@ def test_make_setup_commands() -> None:
     assert dry_run("setup") == [
         "uv venv --clear .venv",
         'uv pip install --python .venv/bin/python -e ".[dev,dbt]"',
+        ".venv/bin/dbt deps",
     ]
 
 

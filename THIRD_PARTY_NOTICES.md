@@ -23,4 +23,8 @@ hatchling 1.33.0 is the build backend and is not installed in the check environm
 
 synthbiz, pinned to commit e60de62 (own repo, all rights reserved), is a dev dependency that generates the input data. Check the license: `gh api "repos/mehmetsean/synthbiz/contents/LICENSE?ref=e60de623bba11135dac1794a8e883bcc9b02face" --jq .content | base64 -d | head -1` prints the copyright line.
 
-Planned: dbt package dependencies are listed here with their licenses when they are added.
+One dbt package is used by one test. `dbt deps` downloads it into `dbt_packages/` (not stored in this repo). It is pinned in packages.yml and package-lock.yml and keeps its own license:
+
+- dbt_utils 1.4.1: Apache-2.0
+
+Check after `dbt deps`: `head -2 dbt_packages/dbt_utils/LICENSE` prints the Apache License, Version 2.0 heading.
