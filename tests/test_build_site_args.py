@@ -1,3 +1,7 @@
+import re
+import tempfile
+from pathlib import Path
+
 import pytest
 
 from .test_site import load_script
@@ -47,3 +51,23 @@ def test_size_outside_the_list_is_refused(
 @pytest.mark.parametrize("size", ["small", "medium", "large"])
 def test_size_choices_are_accepted(size: str) -> None:
     assert parse("--size", size).size == size  # type: ignore[attr-defined]
+
+
+def test_out_expands_a_leading_tilde(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    args = load_script().make_parser().parse_args(["--out=~/site"])
+    assert args.out == tmp_path / "site"
+
+
+def test_a_special_temp_folder_gives_one_clean_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    odd = tmp_path / "a[1]"
+    odd.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(odd))
+    message = "site build failed: path must not contain"
+    with pytest.raises(SystemExit, match=re.escape(message)):
+        load_script().main(["--out", str(tmp_path / "site"), "--months", "1"])
+    assert not (tmp_path / "site").exists()

@@ -40,7 +40,7 @@ def rows(db: Path, sql: str) -> list[tuple[object, ...]]:
 
 def make_world(folder: Path, seed: int, months: int) -> tuple[Path, dict[str, str]]:
     source = folder / "source"
-    command = [sys.executable, "-m", "synthbiz", "generate", "--seed", str(seed)]
+    command = [sys.executable, "-P", "-m", "synthbiz", "generate", "--seed", str(seed)]
     command += ["--months", str(months), "--size", "small", "--out", str(source)]
     subprocess.run(command, check=True, capture_output=True)
     db = folder / "world.duckdb"

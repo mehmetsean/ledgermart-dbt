@@ -3,6 +3,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from types import ModuleType
 
 import duckdb
 import pytest
@@ -148,7 +149,7 @@ def test_table_has_a_header_and_one_line_per_result() -> None:
 
 
 def test_script_writes_the_benchmark_file(tmp_path: Path) -> None:
-    out = tmp_path / "benchmark.md"
+    out = tmp_path / "new" / "benchmark.md"
     command = [sys.executable, str(ROOT / "scripts" / "benchmark.py")]
     command += ["--cases", "1:small", "--runs", "1", "--out", str(out)]
     subprocess.run(command, check=True, capture_output=True, cwd=tmp_path)
@@ -159,13 +160,34 @@ def test_script_writes_the_benchmark_file(tmp_path: Path) -> None:
         assert f"| {report.name} |" in text
 
 
-def test_committed_benchmark_file_holds_the_script_text() -> None:
+def bench_script() -> ModuleType:
     spec = importlib.util.spec_from_file_location(
         "bench_script", ROOT / "scripts" / "benchmark.py"
     )
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    return module
+
+
+def test_repeated_cases_add_up_and_the_default_stays() -> None:
+    module = bench_script()
+    parser = module.make_parser()
+    args = parser.parse_args(["--cases", "1:small", "--cases", "12:large"])
+    assert module.cases(args) == ["1:small", "12:large"]
+    assert module.cases(parser.parse_args([])) == module.CASES
+
+
+def test_out_expands_a_leading_tilde(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    args = bench_script().make_parser().parse_args(["--out", "~/new/b.md"])
+    assert args.out == tmp_path / "new" / "b.md"
+
+
+def test_committed_benchmark_file_holds_the_script_text() -> None:
+    module = bench_script()
     text = (ROOT / "docs" / "benchmark.md").read_text(encoding="utf-8")
     assert module.COMMANDS in text
     assert module.READING in text

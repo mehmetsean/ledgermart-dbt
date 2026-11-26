@@ -14,7 +14,7 @@ from .dbt_helpers import run_dbt
 @pytest.fixture(scope="module")
 def source(tmp_path_factory: pytest.TempPathFactory) -> Path:
     folder = tmp_path_factory.mktemp("synthbiz")
-    command = [sys.executable, "-m", "synthbiz", "generate", "--seed", "1"]
+    command = [sys.executable, "-P", "-m", "synthbiz", "generate", "--seed", "1"]
     command += ["--months", "2", "--size", "small", "--out", str(folder)]
     subprocess.run(command, check=True, capture_output=True)
     return folder

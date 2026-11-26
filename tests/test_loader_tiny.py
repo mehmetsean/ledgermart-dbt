@@ -324,7 +324,7 @@ def test_short_row_fails(tmp_path: Path) -> None:
 
 def test_real_synthbiz_output_loads(tmp_path: Path) -> None:
     out = tmp_path / "data"
-    run = [sys.executable, "-m", "synthbiz", "generate", "--seed", "7"]
+    run = [sys.executable, "-P", "-m", "synthbiz", "generate", "--seed", "7"]
     run += ["--months", "3", "--size", "small", "--out", str(out)]
     subprocess.run(run, check=True, capture_output=True)
     counts = load_raw(out, tmp_path / "real.duckdb")
@@ -579,3 +579,60 @@ def test_db_path_is_directory_fails(tmp_path: Path) -> None:
     folder.mkdir()
     with pytest.raises(LoaderError, match=re.escape("could not open database: ")):
         load_raw(source, folder)
+
+
+@pytest.mark.parametrize("char", ["*", "?", "[", "]", "#", "\\"])
+@pytest.mark.parametrize("place", ["source", "parent", "database"])
+def test_special_characters_in_a_path_fail(
+    char: str, place: str, tmp_path: Path
+) -> None:
+    source, db = make(tmp_path)
+    odd = tmp_path / f"a{char}b\x1b"
+    if place == "database":
+        db = odd / "out.duckdb"
+    else:
+        source = odd / "src" if place == "parent" else odd
+        tiny.write_tiny(source)
+    message = "path must not contain * ? [ ] # or a backslash: "
+    with pytest.raises(LoaderError, match=re.escape(message)) as stop:
+        load_raw(source, db)
+    assert "\x1b" not in str(stop.value)
+    assert not db.exists()
+
+
+def test_a_relative_path_under_a_special_folder_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    odd = tmp_path / "a[b"
+    tiny.write_tiny(odd / "src")
+    monkeypatch.chdir(odd)
+    with pytest.raises(LoaderError, match="^path must not contain "):
+        load_raw(Path("src"), Path("out.duckdb"))
+    assert not (odd / "out.duckdb").exists()
+
+
+@pytest.mark.parametrize("folder", ["account_id=zz", "memo=zz"])
+def test_a_folder_name_with_an_equals_sign_adds_no_data(
+    folder: str, tmp_path: Path
+) -> None:
+    source = tmp_path / folder
+    tiny.write_tiny(source)
+    db = tmp_path / "out.duckdb"
+    load_raw(source, db)
+    rows = query(db, "select account_id from raw.accounts order by account_id")
+    assert rows == [("1000",), ("4000",), ("6000",)]
+    assert query(db, "select count(*) from raw.lines where memo is null") == [(2,)]
+
+
+def test_a_literal_tilde_folder_does_not_read_the_home_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = tmp_path / "home"
+    tiny.write_tiny(home / "src", tiny.LINES.replace("Sale", "Other"))
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.chdir(tmp_path)
+    tiny.write_tiny(tmp_path / "~" / "src")
+    load_raw(Path("~/src"), Path("~/out.duckdb"))
+    db = tmp_path / "~" / "out.duckdb"
+    assert query(db, "select count(*) from raw.lines where memo = 'Sale'") == [(1,)]
+    assert not (home / "out.duckdb").exists()

@@ -1,6 +1,6 @@
 # ledgermart-dbt spec (v0.1)
 
-Status: the raw loader, the staging views, the intermediate models, the four dimensions, the general ledger line fact, the monthly trial balance, the income statement, the balance sheet, the open item facts, the aging reports, the cash bridge fact, the semantic layer file, the vendor snapshot with an invented second load, the audit schema with the test summary, the mutation tests, the property-based and golden tests, the benchmark and the static docs site are built (see README). The rest is planned. This spec describes planned behavior. Nothing below is built unless the README says so.
+Status: the raw loader, the staging views, the intermediate models, the four dimensions, the general ledger line fact, the monthly trial balance, the income statement, the balance sheet, the open item facts, the aging reports, the cash bridge fact, the semantic layer file, the vendor snapshot with an invented second load, the audit schema with the test summary, the mutation tests, the property-based and golden tests, the benchmark, the static docs site and the local pipeline runner are built (see README). The rest is planned. This spec describes planned behavior. Nothing below is built unless the README says so.
 
 ## Problem
 
@@ -41,6 +41,8 @@ Planned tests.
 - Property-based tests, built (ADR 0014): tests/test_properties.py draws a seed and a month count, builds every model on the generated data and checks that every dbt test passes, trial balance debits equal credits, the balance sheet balances, `fct_gl_line` equals the raw journal lines, and open AR and open AP equal the control accounts. A golden file for seed 1 (tests/golden, synthetic data) holds key totals per period and mart row counts, with `scripts/update_golden.py` to regenerate it and a test that fails when it is stale.
 
 Docs site, built (ADR 0016): `python scripts/build_site.py` generates synthetic data, loads it, runs `dbt build` and `dbt docs generate --static`, and writes a folder `site/` (ignored by git) with a landing page, a walkthrough, a limits page, one style file and the dbt docs as one file. The numbers on the pages are read from the built DuckDB file. The pages are plain HTML and CSS, with no script and no outside request. tests/test_site.py checks the pages against hand-derived numbers and the golden file, checks links and the absence of outside URLs, and runs a browser check at desktop width and 375 px when `BROWSER_CHECK_DIR` is set. The Mermaid layout diagram in the README is built. The model descriptions are in [models.md](models.md).
+
+Orchestration, built (ADR 0017): `scripts/run_pipeline.py` runs generate, load raw, snapshot, source freshness, build and docs generate in that order, stops at the first failure with its exit code and prints one timing line per step. The Make targets `data`, `build`, `test`, `docs`, `bench` and `all` sit next to `setup` and `check`. [orchestration.md](orchestration.md) maps the steps to Airflow and Dagster tasks in text. No scheduler was run.
 
 Profiles. DuckDB is planned to be the only tested profile. Snowflake and Databricks profiles are planned as documentation only, with environment variables and no credentials in the repo.
 

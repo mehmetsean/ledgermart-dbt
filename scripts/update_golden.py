@@ -1,6 +1,5 @@
 import argparse
 import json
-import os
 import subprocess
 import sys
 import tempfile
@@ -9,6 +8,7 @@ from pathlib import Path
 
 from ledgermart_dbt.golden import MONTHS, SEED, SIZE, collect, differences, dump
 from ledgermart_dbt.loader import load_raw
+from ledgermart_dbt.pipeline import path_arg
 
 ROOT = Path(__file__).resolve().parent.parent
 GOLDEN = ROOT / "tests" / "golden" / "seed1_months2_small.json"
@@ -18,8 +18,9 @@ STALE = "golden file is stale: run python scripts/update_golden.py"
 
 def build(work: Path) -> Path:
     source = work / "source"
-    command = [sys.executable, "-m", "synthbiz", "generate", "--seed", str(SEED)]
-    command += ["--months", str(MONTHS), "--size", SIZE, "--out", str(source)]
+    command = [sys.executable, "-P", "-m", "synthbiz", "generate"]
+    command += ["--seed", str(SEED), "--months", str(MONTHS)]
+    command += ["--size", SIZE, "--out", str(source)]
     subprocess.run(command, check=True, capture_output=True)
     db = work / "golden.duckdb"
     load_raw(source, db)
@@ -39,10 +40,9 @@ def build(work: Path) -> Path:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Write or check the golden file.")
     parser.add_argument("--check", action="store_true", help="compare, do not write")
-    parser.add_argument("--golden", type=Path, default=GOLDEN)
+    parser.add_argument("--golden", type=path_arg, default=GOLDEN)
     args = parser.parse_args(argv)
-    scratch = os.environ.get("TZ_SCRATCH")
-    with tempfile.TemporaryDirectory(dir=scratch) as folder:
+    with tempfile.TemporaryDirectory() as folder:
         data = collect(build(Path(folder)))
     if not args.check:
         args.golden.write_text(dump(data), encoding="utf-8")
