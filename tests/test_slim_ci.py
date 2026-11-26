@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import re
@@ -14,6 +15,7 @@ from ledgermart_dbt.loader import PATH_RULE, LoaderError, load_raw
 from ledgermart_dbt.pipeline import StepError
 from ledgermart_dbt.slim_ci import (
     MAX_MANIFEST,
+    SCHEMAS,
     StateError,
     check_state,
     main,
@@ -59,6 +61,10 @@ def ran(out: Path) -> dict[str, str]:
         for item in results
         if not item["unique_id"].startswith("operation.")
     }
+
+
+def digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def descendants(manifest: dict[str, Any], start: str) -> set[str]:
@@ -111,7 +117,10 @@ def test_changed_model_selects_it_and_its_children(
     state = built["work"] / "target"
     before = (state / "manifest.json").read_bytes()
     db = copy_database(built, tmp_path / "ci")
+    db_before = digest(db)
     assert run_slim(state, db, tmp_path / "out", project) == 0
+    assert digest(db) == db_before
+    assert (tmp_path / "out" / "database" / db.name).is_file()
     results = ran(tmp_path / "out")
     models = {key.split(".")[2] for key in results if key.startswith("model.")}
     assert models == {"fct_ar_open_item", "rpt_ar_aging"}
@@ -185,12 +194,37 @@ def test_changed_incremental_model_rewrites_old_periods(
     before = con.execute(old_rows).fetchall()[0]
     con.close()
     assert before[0] > 0 and before[1] == 0
+    db_before = digest(db)
     code = run_slim(built["work"] / "target", db, tmp_path / "out", project)
-    con = duckdb.connect(str(db), read_only=True)
+    copy = tmp_path / "out" / "database" / db.name
+    con = duckdb.connect(str(copy), read_only=True)
     after = con.execute(old_rows).fetchall()[0]
     con.close()
     assert after == (before[0], before[0])
     assert code == 0
+    assert digest(db) == db_before
+
+
+@pytest.mark.parametrize(
+    "path,old,new",
+    [
+        ("macros/generate_schema_name.sql", "| trim", "| trim | lower"),
+        ("macros/dq_results.sql", "test_name varchar", "test_name text"),
+        ("dbt_project.yml", "on-run-end:\n", 'on-run-end:\n  - "select 1"\n'),
+        ("dbt_project.yml", "on-run-start:\n", 'on-run-start:\n  - "select 1"\n'),
+    ],
+)
+def test_changes_outside_nodes_select_nothing(
+    built: dict[str, Path], tmp_path: Path, path: str, old: str, new: str
+) -> None:
+    project = changed_project(tmp_path / "project", "")
+    file = project / path
+    text = file.read_text("utf-8")
+    assert text.count(old) == 1
+    file.write_text(text.replace(old, new), "utf-8")
+    db = copy_database(built, tmp_path / "ci")
+    assert run_slim(built["work"] / "target", db, tmp_path / "out", project) == 0
+    assert ran(tmp_path / "out") == {}
 
 
 def test_dbt_exit_code_is_passed_on(
@@ -383,6 +417,50 @@ def test_missing_database(
     assert text == f"slim ci failed: database is not a regular file: {db}"
 
 
+@pytest.mark.parametrize("name", [*(f"{s}.duckdb" for s in SCHEMAS), "AUDIT.db", "raw"])
+def test_database_named_like_a_schema(
+    folders: dict[str, Path],
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    name: str,
+) -> None:
+    monkeypatch.setattr("ledgermart_dbt.slim_ci.run", no_run)
+    db = folders["root"] / name
+    db.write_bytes(b"")
+    text = refused(capsys, folders["state"], db, folders["out"])
+    assert text == f"slim ci failed: database name is also a schema name: {db}"
+    assert not folders["out"].exists()
+
+
+def test_schema_names_are_the_project_schemas(built: dict[str, Path]) -> None:
+    con = duckdb.connect(str(built["db"]), read_only=True)
+    rows = con.execute(
+        "select distinct schema_name from information_schema.schemata "
+        "where catalog_name = current_database()"
+    ).fetchall()
+    con.close()
+    assert sorted(row[0] for row in rows) == sorted(SCHEMAS)
+
+
+@pytest.mark.parametrize("kind", ["file", "folder"])
+def test_database_with_a_wal_file(
+    folders: dict[str, Path],
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    kind: str,
+) -> None:
+    monkeypatch.setattr("ledgermart_dbt.slim_ci.run", no_run)
+    wal = folders["db"].with_name(folders["db"].name + ".wal")
+    if kind == "file":
+        wal.write_bytes(b"x")
+    else:
+        wal.mkdir()
+    text = refused(capsys, folders["state"], folders["db"], folders["out"])
+    message = f"database has a .wal file, close it cleanly first: {folders['db']}"
+    assert text == f"slim ci failed: {message}"
+    assert not folders["out"].exists()
+
+
 def test_linked_database(
     folders: dict[str, Path], capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -503,6 +581,8 @@ def test_resolved_output_is_what_dbt_gets(
     assert seen["DBT_TARGET_PATH"] == str(root / "new" / "target")
     assert seen["DBT_LOG_PATH"] == str(root / "new" / "logs")
     assert seen["DBT_SEND_ANONYMOUS_USAGE_STATS"] == "false"
+    assert seen["LEDGERMART_DB"] == str(root / "new" / "database" / "ci.duckdb")
+    assert (root / "new" / "database" / "ci.duckdb").is_file()
     assert (root / "new").is_dir()
     assert not (root / "missing").exists()
 

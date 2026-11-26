@@ -14,7 +14,7 @@ Synthetic data from synthbiz. All rights reserved by Mehmet Tuzunkan.
 
 ## Slim CI
 
-`scripts/slim_ci.py` takes two inputs: one local state folder with the production manifest (`--state`) and a copy of the production database (`--db`). The second folder (`--out`) is output only. It runs this command:
+`scripts/slim_ci.py` takes two inputs: one local state folder with the production manifest (`--state`) and the production database file (`--db`). The script only reads them. It copies the database into the output folder (`--out`) as `database/<file name>`, and dbt writes only to that copy. Every run starts from a new copy, because `--out` must be new or empty. It runs this command:
 
 `dbt build --select state:modified+ --defer --state <production artifacts> --full-refresh`
 
@@ -26,18 +26,18 @@ Run these from the repo folder, after `make setup` and `. .venv/bin/activate`.
 
 1. Make the production data and artifacts: `make build WORK=build/prod`
 2. Add the line `-- changed` at the end of `models/marts/rpt_ar_aging.sql`.
-3. Make a folder for the copy: `mkdir -p build/ci`
-4. Copy the database: `cp build/prod/pipeline.duckdb build/ci/pipeline.duckdb`
-5. Run slim CI: `python scripts/slim_ci.py --state build/prod/target --db build/ci/pipeline.duckdb --out build/ci/run`
+3. Run slim CI: `python scripts/slim_ci.py --state build/prod/target --db build/prod/pipeline.duckdb --out build/ci/run`
+4. Undo the change: `git checkout -- models/marts/rpt_ar_aging.sql`
 
-6. Undo the change: `git checkout -- models/marts/rpt_ar_aging.sql`
-
-The run writes `target/` (the new artifacts) and `logs/` inside `--out`. For another run, pick a new `--out` folder.
+The run writes `database/` (the copy), `target/` (the new artifacts) and `logs/` inside `--out`. For another run, pick a new `--out` folder. The copy needs as much free disk space as the production file.
 
 ### Rules of the script
 
 - `--state` must be a folder, not a symbolic link, with a `manifest.json` that is a regular file, at most 100 MB, and a dbt manifest.
-- `--db` must be an existing regular file outside the state folder, not a symbolic link. Its `.wal`, `.tmp`, `.wal.checkpoint` and `.wal.recovery` side files must not be symbolic links or hold any. Hard links are not detected. The script writes into it, so pass a copy and never the production file. The script cannot tell the two apart.
+- `--db` must be an existing regular file outside the state folder, not a symbolic link. Its `.tmp`, `.wal.checkpoint` and `.wal.recovery` side files must not be symbolic links or hold any.
+- `--db` is refused when a `.wal` file or folder lies next to it. A database that was not closed cleanly keeps recent changes in that file, and a copy of the main file alone would miss them. Close every program that uses the database first.
+- `--db` is refused when its name without the extension is `main`, `raw` or `audit` (in any case). DuckDB names the database after the file, and the project has schemas with these names, so dbt cannot tell the database from the schema.
+- The state folder and `--db` must come from the same production run. The script cannot check this.
 - `--out` is refused when the path as given is a symbolic link, or when it is one after `.` and `..` are removed from its text. A symbolic link used as a parent folder is followed. The resolved path must be new or an empty folder, and must not be the state folder or lie inside it. dbt writes a new `manifest.json`, and this keeps the production one.
 - `--project` picks another project folder. The default is the repo, and the profile is always `profiles/duckdb`. The script runs from a repo checkout.
 - No path may hold `*`, `?`, `[`, `]`, `#` or a backslash.
@@ -52,12 +52,18 @@ The run writes `target/` (the new artifacts) and `logs/` inside `--out`. For ano
 
 ### Limits
 
-- `--defer` gives no benefit in this setup. Every parent must be in the database copy, and no tested run succeeds because of `--defer`. dbt reads a parent from the production name only when it is not in the database of the run ([dbt defer](https://docs.getdbt.com/reference/node-selection/defer)).
+- `--defer` gives no benefit in this setup. Every parent that is not selected must already be in `--db`, and no tested run succeeds because of `--defer`. dbt reads a parent from the production name only when it is not in the database of the run ([dbt defer](https://docs.getdbt.com/reference/node-selection/defer)).
 - An empty database does not work: in the tested case the run fails because a parent relation does not exist.
-- `state:modified` compares project files with the manifest. In the tested case, a change in the input data alone selects nothing. See the [dbt notes on state comparison](https://docs.getdbt.com/reference/node-selection/state-comparison-caveats) for other cases, such as `tags`, `meta` and environment variables.
+- `state:modified` compares the nodes of the project, such as models, tests and snapshots, with the manifest. It does not see every project file. In the tested cases, each of these changes selects nothing and the run ends with exit code 0:
+  - a change in the input data,
+  - a change to `macros/generate_schema_name.sql`,
+  - a change to `macros/dq_results.sql`, the macros of the `on-run-start` and `on-run-end` hooks,
+  - a new `on-run-start` or `on-run-end` entry in `dbt_project.yml`.
+
+  For such a change, run a full `make build` instead. See the [dbt notes on state comparison](https://docs.getdbt.com/reference/node-selection/state-comparison-caveats) for other cases, such as `tags`, `meta` and environment variables.
 - `--full-refresh` rebuilds a selected incremental model from the start, so the run does not show how an incremental update behaves.
 - No time saving was measured.
 
 ## Checks
 
-`pytest tests/test_slim_ci.py --no-cov` builds the project once on synthetic data and then checks that an unchanged project and changed input data select nothing, that a changed model selects it and its children, that a changed incremental model rewrites an old period, that the state manifest stays unchanged and that bad folders and files are refused.
+`pytest tests/test_slim_ci.py --no-cov` builds the project once on synthetic data and then checks that an unchanged project and changed input data select nothing, that a changed model selects it and its children, that a changed incremental model rewrites an old period, that the changes listed under Limits select nothing, that the state manifest and `--db` stay unchanged and that bad folders and files are refused.

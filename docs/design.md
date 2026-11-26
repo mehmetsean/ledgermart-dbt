@@ -29,7 +29,7 @@ A reader who wants to see how a ledger is modeled in dbt needs a small project t
 `scripts/run_pipeline.py` runs six steps in a fixed order, from synthetic data to the docs site, and stops at the first failure (ADR 0017, [orchestration.md](orchestration.md)). No scheduler was run.
 
 ## Slim CI
-`scripts/slim_ci.py` builds the changed models and their children on a copy of the database, with the production manifest in a local state folder, and runs their tests (ADR 0018, [ci.md](ci.md)).
+`scripts/slim_ci.py` copies the production database into its output folder and builds the changed models and their children on that copy, with the production manifest in a local state folder, and runs their tests (ADR 0018, [ci.md](ci.md)).
 
 ## Profiles
 DuckDB is the tested profile. The Snowflake and Databricks files were never run on a real service ([profiles.md](profiles.md)).

@@ -1,6 +1,7 @@
 import argparse
 import json
 import os
+import shutil
 import stat
 import sys
 from collections.abc import Sequence
@@ -18,6 +19,7 @@ from ledgermart_dbt.pipeline import (
 )
 
 MAX_MANIFEST = 100_000_000
+SCHEMAS = ("main", "raw", "audit")
 
 
 class StateError(Exception):
@@ -78,8 +80,12 @@ def check_database(db: Path, state: Path) -> Path:
     full = db.resolve()
     if inside(full, state):
         raise StateError(f"database is inside the state folder: {db}")
+    if full.stem.lower() in SCHEMAS:
+        raise StateError(f"database name is also a schema name: {db}")
     for side in linked_side_files(full):
         raise StateError(f"linked database side file: {side}")
+    if os.path.lexists(full.with_name(full.name + ".wal")):
+        raise StateError(f"database has a .wal file, close it cleanly first: {db}")
     return full
 
 
@@ -120,7 +126,10 @@ def slim_build(state: Path, db: Path, out: Path, project: Path) -> None:
     full_out = check_out(out, state)
     check_project(project)
     full_out.mkdir(parents=True, exist_ok=True)
-    env = dbt_env(full_db, full_out)
+    copy = full_out / "database" / full_db.name
+    copy.parent.mkdir()
+    shutil.copyfile(full_db, copy)
+    env = dbt_env(copy, full_out)
     env["DBT_PROJECT_DIR"] = str(project.resolve())
     try:
         run([str(DBT), *slim_command(state.resolve())], env)
@@ -149,7 +158,7 @@ def make_parser() -> argparse.ArgumentParser:
         "--db",
         type=folder_arg,
         required=True,
-        help="a copy of the production database",
+        help="the production database, only read",
     )
     parser.add_argument(
         "--out",
