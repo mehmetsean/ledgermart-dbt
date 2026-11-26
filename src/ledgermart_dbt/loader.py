@@ -12,10 +12,16 @@ import duckdb
 
 SQL_TYPES = {"string": "VARCHAR", "integer": "BIGINT", "date": "DATE"}
 NAME = re.compile(r"[a-z][a-z0-9_]*")
+PATH_CHARS = "*?[]#\\"
+PATH_RULE = "path must not contain * ? [ ] # or a backslash"
 
 
 class LoaderError(Exception):
     pass
+
+
+def bad_path(path: Path) -> bool:
+    return any(char in str(path) for char in PATH_CHARS)
 
 
 def file_sha256(path: Path) -> str:
@@ -130,6 +136,11 @@ def select_sql(table: str, spec: dict[str, Any]) -> str:
 def load_raw(
     source_dir: Path, db_path: Path, loaded_at: datetime | None = None
 ) -> dict[str, int]:
+    source_dir = source_dir.resolve()
+    db_path = db_path.resolve()
+    for path in (source_dir, db_path):
+        if bad_path(path):
+            raise LoaderError(f"{PATH_RULE}: {ascii(str(path))[:500]}")
     schema = read_json(source_dir / "schema.json")
     manifest = read_json(source_dir / "manifest.json")
     try:
@@ -154,7 +165,8 @@ def load_raw(
             sql = (
                 f"CREATE OR REPLACE TABLE raw.{table} AS "
                 f"SELECT {select_sql(table, spec)} "
-                "FROM read_csv(?, header = true, all_varchar = true)"
+                "FROM read_csv(?, header = true, all_varchar = true, "
+                "hive_partitioning = false)"
             )
             try:
                 con.execute(sql, [stamp, hashes[table], csv_path])
