@@ -60,4 +60,4 @@ A second run in the same folder reloads the raw tables, rebuilds the incremental
 
 ## Checks
 
-`pytest tests/test_pipeline.py tests/test_orchestration.py` checks the step order, the exit codes, the work folder rules, one full run and a second run in the same folder, a stale load that stops at source freshness, the make targets and the table above against the code.
+`pytest --no-cov tests/test_pipeline.py tests/test_orchestration.py` checks the step order, the exit codes, the work folder rules, one full run and a second run in the same folder, a stale load that stops at source freshness, the make targets and the table above against the code.

@@ -132,3 +132,13 @@ def built_list(name: str) -> str:
 def test_design_and_spec_status_list_the_same_pieces() -> None:
     assert "the benchmark" in built_list("docs/design.md")
     assert built_list("docs/design.md") == built_list("docs/spec.md")
+
+
+def test_documented_partial_test_runs_skip_the_coverage_gate() -> None:
+    found = 0
+    paths = [ROOT / "README.md", ROOT / "DATA.md", *(ROOT / "docs").rglob("*.md")]
+    for path in paths:
+        for command in re.findall(r"`(pytest [^`]+)`", path.read_text("utf-8")):
+            found += 1
+            assert "--no-cov" in command, (path.name, command)
+    assert found >= 3
