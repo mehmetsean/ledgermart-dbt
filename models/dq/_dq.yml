@@ -1,9 +1,9 @@
 version: 2
 
 sources:
-  - name: audit
+  - name: dq_failures
     description: "Test results written by the on-run-end hook (macros/dq_results.sql)."
-    schema: audit
+    schema: dq_failures
     tables:
       - name: dq_test_results
         description: "One row per data test, the latest result."
@@ -31,7 +31,7 @@ models:
         constraints:
           - type: not_null
       - name: failed_rows
-        description: "Rows stored in the audit schema for the tests with this result."
+        description: "Rows stored in the dq_failures schema for the tests with this result."
         data_type: bigint
         constraints:
           - type: not_null

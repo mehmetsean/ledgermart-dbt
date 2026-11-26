@@ -3,7 +3,7 @@ with results as (
     select
         result,
         failures
-    from {{ source('audit', 'dq_test_results') }}
+    from {{ source('dq_failures', 'dq_test_results') }}
 
 ),
 

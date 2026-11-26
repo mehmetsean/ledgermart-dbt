@@ -263,8 +263,8 @@ def test_every_singular_test_has_a_mutation() -> None:
     assert sorted({m.test for m in MUTATIONS}) == sorted(SINGULAR)
 
 
-def audit_rows(db: Path, test: str, key: str = "*") -> list[str]:
-    got = rows(db, f"SELECT {key} FROM audit.{test}")
+def stored_rows(db: Path, test: str, key: str = "*") -> list[str]:
+    got = rows(db, f"SELECT {key} FROM dq_failures.{test}")
     return sorted(str(r) for r in got)
 
 
@@ -279,13 +279,13 @@ def test_planted_break_fails_the_test_and_stores_the_failed_rows(
     db, results = plant(mutation, fresh, built, tmp_path)
     assert results["exit"] != "0"
     assert failed(results) == mutation.expected_failures
-    stored = whole(rows(db, f"SELECT count(*) FROM audit.{mutation.test}")[0][0])
+    stored = whole(rows(db, f"SELECT count(*) FROM dq_failures.{mutation.test}")[0][0])
     assert stored > 0
     if mutation.planted:
-        assert audit_rows(db, mutation.test, mutation.key) == expected
+        assert stored_rows(db, mutation.test, mutation.key) == expected
     total = 0
     for name in failed(results):
-        total += whole(rows(db, f"SELECT count(*) FROM audit.{name}")[0][0])
+        total += whole(rows(db, f"SELECT count(*) FROM dq_failures.{name}")[0][0])
     counts = summary(db)
     assert counts["fail"] == (len(failed(results)), total)
     assert counts["error"] == (0, 0)
@@ -298,7 +298,7 @@ def test_clean_run_passes_every_invariant_and_stores_no_rows(
     assert failed(results) == []
     for name in SINGULAR:
         assert results[name] == "pass"
-        empty = rows(built["db"], f"SELECT count(*) FROM audit.{name}")
+        empty = rows(built["db"], f"SELECT count(*) FROM dq_failures.{name}")
         assert empty[0][0] == 0
 
 
@@ -313,11 +313,12 @@ def test_summary_counts_every_data_test_of_a_clean_build(
     assert whole(total) > 100
     for name in RESULTS[1:]:
         assert counts[name] == (0, 0)
-    audit = rows(
+    tables = rows(
         built["db"],
-        "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'audit'",
+        "SELECT count(*) FROM information_schema.tables "
+        "WHERE table_schema = 'dq_failures'",
     )
-    assert audit[0][0] == total + 1
+    assert tables[0][0] == total + 1
 
 
 def test_summary_model_has_a_contract_and_descriptions(
@@ -353,7 +354,8 @@ def test_a_second_test_run_replaces_the_rows_of_the_first(
     second = run_dbt("test --select test_type:singular", fresh, tmp_path)
     assert failed(second) != []
     got = rows(
-        fresh, "SELECT count(*), count(DISTINCT test_name) FROM audit.dq_test_results"
+        fresh,
+        "SELECT count(*), count(DISTINCT test_name) FROM dq_failures.dq_test_results",
     )
     assert got[0][0] == got[0][1] == len(SINGULAR)
     assert summary(fresh)["pass"][0] == len(SINGULAR) - len(failed(second))
@@ -371,7 +373,7 @@ def test_skipped_tests_are_counted_when_an_earlier_test_fails(
     assert counts["fail"][0] == 1
     assert counts["skipped"][0] > 0
     assert counts["pass"][0] > 0
-    saved = rows(fresh, "SELECT count(*) FROM audit.dq_test_results")
+    saved = rows(fresh, "SELECT count(*) FROM dq_failures.dq_test_results")
     assert saved[0][0] == sum(count for count, _ in counts.values())
 
 
@@ -396,7 +398,7 @@ def test_a_warn_severity_test_is_counted_as_warn_with_its_stored_rows(
     results = run_dbt("test --select test_type:singular", fresh, tmp_path, project)
     assert results[ENTRIES] == "warn"
     assert ENTRIES not in failed(results)
-    stored = whole(rows(fresh, f"SELECT count(*) FROM audit.{ENTRIES}")[0][0])
+    stored = whole(rows(fresh, f"SELECT count(*) FROM dq_failures.{ENTRIES}")[0][0])
     assert stored == 1
     counts = summary(fresh)
     assert counts["warn"] == (1, stored)
@@ -418,7 +420,7 @@ def test_a_test_that_cannot_run_is_counted_as_error(
     assert counts["pass"][0] == len(SINGULAR) - 1
 
 
-def test_only_the_audit_tables_use_a_custom_schema(built: dict[str, Path]) -> None:
+def test_only_the_failure_tables_use_a_custom_schema(built: dict[str, Path]) -> None:
     manifest = read_manifest(built["work"])
     schemas: dict[str, set[str]] = {}
     for node in manifest["nodes"].values():
@@ -426,11 +428,11 @@ def test_only_the_audit_tables_use_a_custom_schema(built: dict[str, Path]) -> No
             schemas.setdefault(node["schema"], set()).add(node["name"])
     assert sorted(schemas) == ["main"]
     tests = [n for n in manifest["nodes"].values() if n["resource_type"] == "test"]
-    assert {n["schema"] for n in tests} == {"audit"}
+    assert {n["schema"] for n in tests} == {"dq_failures"}
     found = rows(
         built["db"],
         "SELECT table_schema, table_name FROM information_schema.tables "
-        "WHERE table_schema <> 'audit' AND table_schema <> 'raw'",
+        "WHERE table_schema <> 'dq_failures' AND table_schema <> 'raw'",
     )
     assert {str(r[0]) for r in found} == {"main"}
     assert {str(r[1]) for r in found} == schemas["main"]

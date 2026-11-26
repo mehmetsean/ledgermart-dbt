@@ -1,7 +1,7 @@
 {% macro create_dq_results() %}
-    {% do run_query("create schema if not exists audit") %}
+    {% do run_query("create schema if not exists dq_failures") %}
     {% do run_query(
-        "create table if not exists audit.dq_test_results ("
+        "create table if not exists dq_failures.dq_test_results ("
         ~ "test_name varchar, test_kind varchar, model_name varchar, "
         ~ "result varchar, failures bigint, invocation_id varchar, "
         ~ "recorded_at timestamp)"
@@ -27,11 +27,11 @@
                 ) %}
             {% endfor %}
             {% do run_query(
-                "delete from audit.dq_test_results where test_name in ("
+                "delete from dq_failures.dq_test_results where test_name in ("
                 ~ names | join(', ') ~ ")"
             ) %}
             {% do run_query(
-                "insert into audit.dq_test_results values " ~ values | join(', ')
+                "insert into dq_failures.dq_test_results values " ~ values | join(', ')
             ) %}
         {% endif %}
     {% endif %}
