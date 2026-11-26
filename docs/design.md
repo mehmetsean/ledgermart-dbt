@@ -1,6 +1,6 @@
 # Design
 
-Status: the raw loader, the staging views, the intermediate models, the four dimensions, the general ledger line fact, the monthly trial balance, the income statement, the balance sheet, the open item facts, the aging reports, the cash bridge fact, the semantic layer file, the vendor snapshot, the audit schema with the test summary, the mutation tests, the property-based and golden tests, the static docs site and the local pipeline runner are built (see README). The rest is planned. This page describes the planned design.
+Status: the raw loader, the staging views, the intermediate models, the four dimensions, the general ledger line fact, the monthly trial balance, the income statement, the balance sheet, the open item facts, the aging reports, the cash bridge fact, the semantic layer file, the vendor snapshot with an invented second load, the audit schema with the test summary, the mutation tests, the property-based and golden tests, the benchmark, the static docs site and the local pipeline runner are built (see README). The rest is planned. This page describes the planned design.
 
 ## Problem
 A reader who wants to see how a ledger is modeled in dbt has to find a small project that runs without a cloud account and checks accounting rules (planned). This project is planned to be that reference, built on synthetic data.

@@ -11,7 +11,7 @@ The runner needs the repo checkout and the editable install that `make setup` ma
 1. `make setup`
 2. `make all`
 
-`make all` runs the six steps with the work folder `build/pipeline` (12 months, small size, seed 1). `--months` takes 2 to 60, because with one month a small or medium data set has a table with no rows, and source freshness fails on it. `make all WORK=<folder>` picks another folder. The script can also run by itself: `.venv/bin/python scripts/run_pipeline.py --work <folder> --months 2`. Without `--work` it makes a new temporary folder (set `TMPDIR` to choose where), prints its path and keeps it.
+`make all` runs the six steps with the work folder `build/pipeline` (12 months, small size, seed 1). `--months` takes 2 to 60, because with one month a small or medium data set has a table with no rows, and source freshness fails on it. `make all WORK=<folder>` on the command line picks another folder. An environment variable named `WORK` does not change it. The script can also run by itself: `.venv/bin/python scripts/run_pipeline.py --work <folder> --months 2`. Without `--work` it makes a new temporary folder (set `TMPDIR` to choose where), prints its path and keeps it.
 
 ## Steps
 
@@ -36,12 +36,20 @@ What each step does:
 ## Exit codes and output
 
 - The run stops at the first failed step. Later steps do not start.
-- The exit code is 0 when every chosen step passed. A failed dbt or synthbiz command passes its own exit code on. A command ended by a signal, and an error inside the script, give 1. A wrong argument gives 2. `make` reports its own exit code when a command fails.
+- The exit code is 0 when every chosen step passed. A failed dbt or synthbiz command passes its own exit code on. A dbt or synthbiz command ended by a signal gives 1. An error inside a step, and a work folder that is refused or cannot be used, also give 1. A signal sent to the runner itself, such as Ctrl-C, is not turned into 1. A wrong argument gives 2. `make` reports its own exit code when a command fails.
 - Each step that ran prints one line with its name, result and seconds. The output of dbt and synthbiz appears between these lines.
 
 ## Work folder
 
-The script writes `source/`, `source.owner`, `pipeline.duckdb`, `target/`, `logs/` and `site/` in the work folder, and replaces files of those names on a later run. The script itself deletes nothing, and it stops when one of these names is a link. synthbiz replaces its own files in `source/` only when `source.owner` shows that an earlier run started with a missing or empty `source/`. A `source/` folder with other content and no `source.owner` stops the generate step. A second run in the same folder reloads the raw tables, rebuilds the incremental table from the start and keeps the snapshot history.
+The script writes `source/`, `source.owner`, `pipeline.duckdb`, `target/`, `logs/` and `site/` in the work folder. DuckDB can also write `pipeline.duckdb.wal` and `pipeline.duckdb.tmp` next to the database. The script removes no folder. A later run replaces the files that an earlier run wrote.
+
+- Source files are replaced. After a generate step succeeds, `source.owner` holds the sha256 of `source/manifest.json`. A later run lets synthbiz replace its files in `source/` only when that hash still matches and the manifest says `"synthetic": true`. Hand edits to those files are then lost. Other files in `source/` are left alone.
+- In every other case a `source/` folder that is not empty stops the generate step. This includes a folder with no `manifest.json`, for example after a generate step that stopped while writing. Move it away or pick another work folder.
+- The script stops before any step when one of the names above is a link, or when it finds a link anywhere inside `source/`, `pipeline.duckdb.tmp`, `target/`, `logs/` or `site/`.
+- The script stops before any step when the resolved work path, parent folders included, holds `*`, `?`, `[`, `]`, `#` or a backslash, because DuckDB can read such a path as a pattern or as another path. This also covers the default temporary folder. The raw loader applies the same rule to its two paths.
+- A leading `~` in `--work` stands for the home folder.
+
+A second run in the same folder reloads the raw tables, rebuilds the incremental table from the start and keeps the snapshot history.
 
 ## Mapping to a scheduler (not run)
 

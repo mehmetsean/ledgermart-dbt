@@ -23,7 +23,7 @@ To run the whole pipeline: `make setup`, then `make all`. It generates synthetic
 
 To run the full local check (lint, types, tests): `. .venv/bin/activate && scripts/check_all.sh`. Optional: set `LEDGERMART_LICENSE_TEMPLATE` to the path of the license template file to run the template comparison test. Set `BROWSER_CHECK_DIR` to a folder that holds node, playwright and its browser to run the browser check of the site (desktop and 375 px, no overflow, no console errors, no outside requests, on the three pages written here). A test whose variable is not set is skipped, and pytest lists it in the summary. CI does not run the browser check. The numbers on the home page come from the build output.
 
-To run the models by hand: load the raw tables with `python scripts/load_raw.py <synthbiz folder> ledgermart.duckdb`, then `dbt build --profiles-dir profiles/duckdb`. The database path comes from the environment variable `LEDGERMART_DB` and defaults to `ledgermart.duckdb`. The profile holds no credentials.
+To run the models by hand: load the raw tables with `python scripts/load_raw.py <synthbiz folder> ledgermart.duckdb`, then `dbt build --profiles-dir profiles/duckdb`. The database path comes from the environment variable `LEDGERMART_DB` and defaults to `ledgermart.duckdb`. The profile holds no credentials. The loader refuses a resolved path that holds `*`, `?`, `[`, `]`, `#` or a backslash.
 
 ## What is built
 

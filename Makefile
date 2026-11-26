@@ -1,7 +1,7 @@
 .PHONY: setup check data build test docs bench all
 
-PYTHON ?= .venv/bin/python
-WORK ?= build/pipeline
+PYTHON = .venv/bin/python
+WORK = build/pipeline
 RUN = $(PYTHON) scripts/run_pipeline.py --work "$(WORK)"
 
 setup:
@@ -24,7 +24,7 @@ docs: build
 	$(RUN) --steps docs-generate
 
 bench:
-	mkdir -p "$(WORK)"
+	test -n "$(strip $(WORK))"
 	$(PYTHON) scripts/benchmark.py --out "$(WORK)/benchmark.md"
 
 all:

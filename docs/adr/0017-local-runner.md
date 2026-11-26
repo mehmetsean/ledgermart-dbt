@@ -15,10 +15,12 @@ Use option 3.
 
 - `src/ledgermart_dbt/pipeline.py` holds the steps in one ordered table: generate, load-raw, snapshot, source-freshness, build, docs-generate. `scripts/run_pipeline.py` calls it. `--steps` picks steps and the table fixes their order.
 - `scripts/build_site.py` takes its synthbiz command, dbt settings and argument rules from the same module.
-- A failed command ends the run with that exit code. Another error ends it with 1. A wrong argument ends it with 2.
+- A failed dbt or synthbiz command ends the run with that exit code, or with 1 when a signal ended the command. An error inside a step or a refused work folder ends it with 1. A signal sent to the runner itself is not turned into 1. A wrong argument ends it with 2.
 - `--months` takes 2 to 60. At one month with seed 1, the small and medium sizes have a table with no rows, and dbt source freshness fails on it. `build_site.py` runs no freshness check and keeps 1 to 60.
 - `build` uses `--full-refresh`, so a second run in one work folder does not keep rows of the earlier data in the incremental table.
-- The runner stops when one of its output names in the work folder is a link. It removes no folder. It lets synthbiz replace files only in a source folder that a marker file shows it started.
+- The runner stops before any step when one of its output names in the work folder is a link, when an output folder holds a link, or when the resolved work path holds `*`, `?`, `[`, `]`, `#` or a backslash.
+- The runner removes no folder. A later run replaces the files an earlier run wrote. synthbiz replaces its files in `source/` only when the marker `source.owner` holds the hash of the current `source/manifest.json` and that manifest says it is synthetic. The marker is written after a generate step succeeds.
+- synthbiz runs with `python -P`, so a folder named `synthbiz` in the current folder is not imported.
 - Make targets: `data`, `build` (runs `data` first), `docs` (runs `build` first), `all` (one run of every step), `test` (pytest) and `bench` (writes the benchmark to the work folder, so the committed file stays as it is).
 
 ## Consequences
