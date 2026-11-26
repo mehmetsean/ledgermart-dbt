@@ -15,6 +15,8 @@ SQL_TYPES = {"string": "VARCHAR", "integer": "BIGINT", "date": "DATE"}
 NAME = re.compile(r"[a-z][a-z0-9_]*")
 PATH_CHARS = "*?[]#\\"
 PATH_RULE = "path must not contain * ? [ ] # or a backslash"
+WAL_ENDS = (".wal", ".wal.checkpoint", ".wal.recovery")
+SIDE_ENDS = (*WAL_ENDS, ".tmp")
 
 
 class LoaderError(Exception):
@@ -140,7 +142,7 @@ def names_link(path: Path) -> bool:
 
 def linked_side_files(db: Path) -> list[Path]:
     found: list[Path] = []
-    for end in (".wal", ".tmp", ".wal.checkpoint", ".wal.recovery"):
+    for end in SIDE_ENDS:
         side = db.with_name(db.name + end)
         if side.is_symlink():
             found.append(side)

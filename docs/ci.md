@@ -37,9 +37,9 @@ The run writes `database/` (the copy), `target/` (the new artifacts) and `logs/`
 - `--state` must be a folder with a `manifest.json` that is a regular file, at most 100 MB, and a dbt manifest.
 - `--db` must be an existing regular file outside the state folder. A `.tmp` side folder or file next to it must not be a symbolic link or hold one.
 - `--db` is refused when a `.wal`, `.wal.checkpoint` or `.wal.recovery` file or folder lies next to it. A database that was not closed cleanly can keep recent changes there, and a copy of the main file alone would miss them. Close every program that uses the database first. The script cannot detect a program that still has the database open.
-- `--db` is refused when the part of its file name before the first dot, with leading dots ignored, is `main`, `raw`, `audit`, `system` or `temp` (in any case). The database is named after that part. The project has schemas called `main`, `raw` and `audit`, and DuckDB uses `system` and `temp` itself.
+- `--db` is refused when the part of its file name before the first dot, with leading dots ignored, is `main`, `raw`, `dq_failures`, `system` or `temp` (in any case). The database is named after that part. The project has schemas called `main`, `raw` and `dq_failures`, and DuckDB uses `system` and `temp` itself.
 - The state folder and `--db` must come from the same production run. The script cannot check this.
-- The resolved path must be new or an empty folder, and must not be the state folder or lie inside it. It must also not be, or lie inside, the path of a side file of `--db`. dbt writes a new `manifest.json`, and this keeps the production one.
+- The resolved `--out` path must be new or an empty folder, and must not be the state folder or lie inside it. It must also not be, or lie inside, the path of a side file of `--db`. dbt writes a new `manifest.json`, and this keeps the production one.
 - `--project` picks another project folder, which needs its own installed packages (`dbt deps`). The default is the repo, and the profile is always `profiles/duckdb`. The script runs from a repo checkout.
 - No path may hold `*`, `?`, `[`, `]`, `#` or a backslash.
 - The script deletes nothing.

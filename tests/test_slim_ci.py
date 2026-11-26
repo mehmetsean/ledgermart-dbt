@@ -18,6 +18,7 @@ from ledgermart_dbt.slim_ci import (
     SCHEMAS,
     StateError,
     check_state,
+    folded,
     main,
     side_path,
     slim_command,
@@ -451,11 +452,11 @@ def test_missing_database(
     "name",
     [
         *(f"{s}.duckdb" for s in (*SCHEMAS, "system", "temp")),
-        "AUDIT.db",
+        "DQ_FAILURES.db",
         "raw",
         "raw.prod.duckdb",
         ".main.duckdb",
-        "audit.v2.duckdb",
+        "dq_failures.v2.duckdb",
     ],
 )
 def test_database_named_like_a_schema(
@@ -854,3 +855,14 @@ def test_side_path_compares_folders_not_text(tmp_path: Path, same: bool) -> None
     folder = "alias" if same else "b"
     out = tmp_path / folder / "x.duckdb.wal" / "run"
     assert side_path(out, tmp_path / "a" / "x.duckdb") is same
+
+
+@pytest.mark.parametrize(
+    "left,right",
+    [
+        ("\u1fb4", "\u1fb3\u0301"),
+        ("D\u00c9.WAL", "de\u0301.wal"),
+    ],
+)
+def test_folded_matches_other_spellings(left: str, right: str) -> None:
+    assert folded(left) == folded(right)

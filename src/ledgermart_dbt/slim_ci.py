@@ -8,7 +8,14 @@ import unicodedata
 from collections.abc import Sequence
 from pathlib import Path
 
-from ledgermart_dbt.loader import PATH_RULE, bad_path, linked_side_files, names_link
+from ledgermart_dbt.loader import (
+    PATH_RULE,
+    SIDE_ENDS,
+    WAL_ENDS,
+    bad_path,
+    linked_side_files,
+    names_link,
+)
 from ledgermart_dbt.pipeline import (
     DBT,
     ROOT,
@@ -20,10 +27,8 @@ from ledgermart_dbt.pipeline import (
 )
 
 MAX_MANIFEST = 100_000_000
-SCHEMAS = ("main", "raw", "audit")
+SCHEMAS = ("main", "raw", "dq_failures")
 CATALOGS = ("system", "temp")
-WAL_ENDS = (".wal", ".wal.checkpoint", ".wal.recovery")
-SIDE_ENDS = (*WAL_ENDS, ".tmp")
 
 
 class StateError(Exception):
@@ -95,7 +100,8 @@ def check_database(db: Path, state: Path) -> Path:
 
 
 def folded(name: str) -> str:
-    return unicodedata.normalize("NFC", name.casefold())
+    decomposed = unicodedata.normalize("NFD", name)
+    return unicodedata.normalize("NFD", decomposed.casefold())
 
 
 def side_path(path: Path, db: Path) -> bool:
