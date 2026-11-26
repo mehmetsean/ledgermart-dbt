@@ -10,7 +10,7 @@ import duckdb
 from ledgermart_dbt.loader import load_raw
 from ledgermart_dbt.pipeline import DEFAULT_MONTHS, DEFAULT_SIZE, generate_command
 
-from .dbt_helpers import ROOT, run_dbt
+from .dbt_helpers import DBT, ROOT, copy_project, run_dbt
 
 README = (ROOT / "README.md").read_text(encoding="utf-8")
 LINES = (
@@ -71,6 +71,32 @@ def test_another_data_set_needs_a_full_refresh(
     assert results["exit"] == "0", results["out"]
     assert lines(db, "fct_gl_line") == lines(db, "raw.journal_lines")
     assert old < history(db)
+
+
+def test_readme_by_hand_commands_build_the_models(tmp_path: Path) -> None:
+    part = README.split("To run the models by hand")[1].split("If you load")[0]
+    assert "`. .venv/bin/activate`" in part
+    commands = re.findall(r"^\d\. `([^`]+)`$", part, re.M)
+    assert commands[-1] == "dbt build --profiles-dir profiles/duckdb"
+    assert len(commands) == 3
+    project = copy_project(tmp_path / "project")
+    for name in ("profiles", "scripts", "snapshots"):
+        shutil.copytree(ROOT / name, project / name)
+    tools = {"python": sys.executable, "dbt": str(DBT)}
+    env = {"PATH": str(DBT.parent), "DBT_SEND_ANONYMOUS_USAGE_STATS": "false"}
+    for command in commands:
+        words = shlex.split(command)
+        done = subprocess.run(
+            [tools[words[0]], *words[1:]],
+            cwd=project,
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        assert done.returncode == 0, done.stdout + done.stderr
+    db = project / "ledgermart.duckdb"
+    built = lines(db, "fct_gl_line")
+    assert built and built == lines(db, "raw.journal_lines")
 
 
 def test_every_test_file_named_in_the_readme_exists() -> None:

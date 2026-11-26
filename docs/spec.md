@@ -4,7 +4,7 @@ Status: the raw loader, the staging views, the intermediate models, the four dim
 
 ## Problem
 
-A reader who wants to see how a ledger is modeled in dbt (chart of accounts, journal lines, AR and AP, bank reconciliation, trial balance, statements) with tests that encode accounting rules needs a small, runnable, documented reference. ledgermart-dbt turns synthetic bookkeeping tables into a finance star schema on DuckDB (see the status line for what is built). One command (`python scripts/build_site.py`) builds it, runs every dbt test and writes a static docs site. No cloud account is needed.
+A reader who wants to see how a ledger is modeled in dbt (chart of accounts, journal lines, AR and AP, bank reconciliation, trial balance, statements) with tests that encode accounting rules needs a small, runnable, documented reference. ledgermart-dbt turns synthetic bookkeeping tables into a finance star schema on DuckDB (see the status line for what is built). After `dbt deps` has installed the dbt package, one command (`python scripts/build_site.py`) builds it, runs every dbt test and writes a static docs site. No cloud account is needed.
 
 ## Users
 
@@ -61,7 +61,7 @@ Profiles. DuckDB is the only tested profile. Snowflake and Databricks profile fi
 
 ## Design choices
 
-See [docs/design.md](design.md) and [docs/adr](adr). In short: DuckDB is used for a no-account build, a Python loader fills the raw layer, money is kept in integer cents and layered models so shared logic is written and tested once.
+See [docs/design.md](design.md) and [docs/adr](adr). In short: DuckDB is used for a no-account build, a Python loader fills the raw layer, money is kept in integer cents, and models are layered so shared logic is written and tested once.
 
 ## Complexity
 
@@ -69,7 +69,7 @@ With N journal lines, A accounts, P periods and I open invoices, the expected co
 
 ## Benchmark
 
-Built: `python scripts/benchmark.py`. For the trial balance, the income statement and the balance sheet it compares the layered build with one self-contained naive query per report on the raw tables (DuckDB), checks that the results are equal row for row (a difference stops the run), and writes the median of three runs at four sizes to [docs/benchmark.md](benchmark.md), with the machine and the commands. In the recorded run the layered build is slower than the naive query at every size, so no speed claim is made for the layers (ADR 0015).
+Built: `python scripts/benchmark.py`. For the trial balance, the income statement and the balance sheet it compares the layered build with one self-contained naive query per report on the raw tables (DuckDB), checks that the results are equal row for row (a difference stops the run), and writes the median of three runs at four sizes to [docs/benchmark.md](benchmark.md), with the machine and the commands. In the recorded run the layered build is slower than the naive query at every size, so no speed claim is made for the layers (ADR 0015). The recorded timings were measured before the dbt_utils package was added to the project.
 
 ## Liability
 

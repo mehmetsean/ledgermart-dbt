@@ -28,3 +28,5 @@ One dbt package is used by one test. `dbt deps` downloads it into `dbt_packages/
 - dbt_utils 1.4.1: Apache-2.0
 
 Check after `dbt deps`: `head -2 dbt_packages/dbt_utils/LICENSE` prints the Apache License, Version 2.0 heading.
+
+A generated dbt docs site embeds the source of dbt and dbt_utils macros (in `site/dbt-docs/index.html` after `python scripts/build_site.py`). That source stays under its own Apache-2.0 license and is not covered by the license of this repo. The file also embeds dbt-duckdb macros, under the dbt-duckdb license listed above. Check after a build: `grep -c "macro.dbt_utils." site/dbt-docs/index.html` prints a number above zero.

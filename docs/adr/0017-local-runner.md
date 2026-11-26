@@ -24,7 +24,7 @@ Use option 3.
 - Make targets: `data`, `build` (runs `data` first), `docs` (runs `build` first), `all` (one run of every step), `test` (pytest) and `bench` (writes the benchmark to the work folder, so the committed file stays as it is).
 
 ## Consequences
-- One command builds the data, runs every dbt test and writes the site.
+- After `make setup`, which runs `dbt deps`, one command builds the data, runs every dbt test and writes the site.
 - `make check` stays the command for lint, types and tests. `make all` does not run pytest.
 - There is no schedule, retry or alert. docs/orchestration.md maps the steps to scheduler tasks, and no scheduler was run.
 

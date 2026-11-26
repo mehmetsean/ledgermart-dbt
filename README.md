@@ -18,13 +18,13 @@ Build the site with the default settings (seed 1, 12 months, small size). The ho
 4. `python scripts/build_site.py`
 5. Open `site/index.html` in a browser.
 
-The site is built on your machine by that one command: it generates synthetic data, loads it, runs `dbt build` and `dbt docs generate`, and writes plain HTML and CSS. It has a walkthrough with numbers read from the built database, the dbt docs and a limits page. There is no hosted copy yet. Two screenshots are in [docs/screenshots](docs/screenshots).
+After `dbt deps`, `python scripts/build_site.py` builds the site on your machine: it generates synthetic data, loads it, runs `dbt build` and `dbt docs generate`, and writes plain HTML and CSS. It has a walkthrough with numbers read from the built database, the dbt docs and a limits page. There is no hosted copy yet. Two screenshots are in [docs/screenshots](docs/screenshots).
 
 To run the whole pipeline: `make setup` (it also runs `dbt deps`), then `make all`. It generates synthetic data, loads it, runs the snapshot, source freshness and `dbt build`, and writes the docs site to `build/pipeline/site`, with one timing line per step. It stops at the first failed step. See [docs/orchestration.md](docs/orchestration.md).
 
-To run the full local check (lint, types, tests): `. .venv/bin/activate && scripts/check_all.sh`. It took about 29 minutes in one run on one machine. No script records this time. A quick subset that builds no dbt models: `pytest --no-cov tests/test_version.py tests/test_license.py tests/test_readme_numbers.py tests/test_loader_tiny.py`. Optional: set `LEDGERMART_LICENSE_TEMPLATE` to the path of the license template file to run the template comparison test. Set `BROWSER_CHECK_DIR` to a folder that holds node, playwright and its browser to run the browser check of the site (desktop and 375 px, no overflow, no console errors, no outside requests, on the three pages written here). A test whose variable is not set is skipped, and pytest lists it in the summary. CI does not run the browser check. The numbers on the home page come from the build output.
+To run the full local check (lint, types, tests): `. .venv/bin/activate && scripts/check_all.sh`. To run a subset of the tests: `pytest --no-cov tests/test_version.py tests/test_license.py tests/test_readme_numbers.py tests/test_loader_tiny.py`. Optional: set `LEDGERMART_LICENSE_TEMPLATE` to the path of the license template file to run the template comparison test. Set `BROWSER_CHECK_DIR` to a folder that holds node, playwright and its browser to run the browser check of the site (desktop and 375 px, no overflow, no console errors, no outside requests, on the three pages written here). A test whose variable is not set is skipped, and pytest lists it in the summary. CI does not run the browser check. The numbers on the home page come from the build output.
 
-To run the models by hand, after `dbt deps`:
+To run the models by hand, first do steps 1 to 3 above, then activate the environment in your shell with `. .venv/bin/activate` and run these from the repo folder:
 
 1. `python -P -m synthbiz generate --seed 1 --months 12 --size small --out build/data`
 2. `python scripts/load_raw.py build/data ledgermart.duckdb`
@@ -68,7 +68,7 @@ flowchart LR
 
 ## Benchmark
 
-`python scripts/benchmark.py` compares the layered build with one self-contained naive query per report (trial balance, income statement, balance sheet) on synthetic data. It stops if the two differ in any row, then writes [docs/benchmark.md](docs/benchmark.md). The recorded run on one machine (Apple M4) shows 3 to 6 seconds for a fresh `dbt run` of a report chain (dbt start up and a database copy included) against 10 to 30 milliseconds for the naive query, at 78 to 30814 journal lines. The layered build is slower at every size tried, so the layers are for shared logic and tests, not speed. The growth rate with size is not measured. See [ADR 0015](docs/adr/0015-benchmark.md).
+With `.venv` activated, `python scripts/benchmark.py` compares the layered build with one self-contained naive query per report (trial balance, income statement, balance sheet) on synthetic data. It stops if the two differ in any row, then writes [docs/benchmark.md](docs/benchmark.md). The recorded run on one machine (Apple M4) shows 3 to 6 seconds for a fresh `dbt run` of a report chain (dbt start up and a database copy included) against 10 to 30 milliseconds for the naive query, at 78 to 30814 journal lines. The layered build is slower at every size tried, so the layers are for shared logic and tests, not speed. The growth rate with size is not measured. The recorded timings were measured before the dbt_utils package was added to the project, and the benchmark was not rerun since. See [ADR 0015](docs/adr/0015-benchmark.md).
 
 ## Honest limits
 
@@ -84,11 +84,11 @@ flowchart LR
 - Not built: a timing comparison of incremental and full refresh runs. The tests compare their rows only.
 - The benchmark uses seed 1 and the median of three runs in the recorded file. It does not time the dbt tests or report the database size.
 - Not built: a docs/walkthrough.md that follows one entry with queries. The walkthrough page of the site shows totals and no queries.
-- The dbt package check is a single row count test. It passes when the staging view is empty. No dbt_expectations, recency or expression checks are used.
+- The dbt package check is a single row count test. It passes when the staging view is empty. The dbt_expectations package and the dbt_utils recency and expression_is_true tests are not used.
 - Not built: the dashboard that the exposure names.
 - Not built: report columns in currency units. The report models keep integer cents.
 - CI does not upload the dbt artifacts.
-- No example data file is stored in the repo.
+- No input data set is stored in the repo. The file tests/golden/seed1_months2_small.json is committed: it holds key numbers derived from synthetic data and carries the notice. The screenshots in docs/screenshots show numbers from a synthetic data build.
 - No scheduler ran in this repo. The mapping to Airflow and Dagster tasks is text only.
 - The checks run on one Python version. The CI workflow runs the same commands as the local check.
 - The benchmark covers at most about thirty thousand journal lines on one machine.

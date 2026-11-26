@@ -7,5 +7,6 @@ mypy --strict src scripts/validate_semantic_layer.py scripts/update_golden.py sc
 sqlfluff lint --dialect duckdb .
 dbt --version
 dbt deps
+git diff --exit-code package-lock.yml
 pytest
 echo "all checks passed"

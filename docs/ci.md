@@ -5,7 +5,7 @@ Synthetic data from synthbiz. All rights reserved by Mehmet Tuzunkan.
 ## What runs locally
 
 1. `make setup` installs the Python packages and runs `dbt deps`.
-2. `. .venv/bin/activate && scripts/check_all.sh` runs ruff, the format check, mypy, sqlfluff, `dbt --version`, `dbt deps` and pytest. `make check` runs the same script.
+2. `. .venv/bin/activate && scripts/check_all.sh` runs ruff, the format check, mypy, sqlfluff, `dbt --version`, `dbt deps`, `git diff --exit-code package-lock.yml` (it fails when `dbt deps` changed the lock file) and pytest. `make check` runs the same script.
 3. `make all` runs the data pipeline (see [orchestration.md](orchestration.md)). It does not run pytest.
 
 ## GitHub workflow

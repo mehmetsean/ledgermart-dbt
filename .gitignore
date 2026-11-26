@@ -22,3 +22,4 @@ site/
 *.duckdb.wal
 *.duckdb.wal.checkpoint
 *.duckdb.wal.recovery
+*.duckdb.tmp

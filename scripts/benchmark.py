@@ -20,7 +20,8 @@ CASES = ["1:small", "12:small", "12:large", "36:large"]
 FIRST = (
     "Synthetic data from synthbiz. All rights reserved by Mehmet Tuzunkan.\n\n"
     "This file is written by `python scripts/benchmark.py`. The text outside the "
-    "tables is part of the script, so a rerun keeps it.\n"
+    "tables is part of the script, so a rerun keeps it. A note marked as "
+    "added by hand is not.\n"
 )
 COMMANDS = """
 ## Commands

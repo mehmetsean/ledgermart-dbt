@@ -1,8 +1,11 @@
 import importlib.util
+import json
 import math
 import re
 from pathlib import Path
 from types import ModuleType
+
+import pytest
 
 from ledgermart_dbt.pipeline import SEED
 
@@ -122,3 +125,32 @@ def test_thirty_thousand_matches_the_largest_case() -> None:
     lines, _, _ = bench()
     assert "about thirty thousand journal lines" in README
     assert round(max(lines), -4) == 30000
+
+
+@pytest.mark.parametrize("name", ["README.md", "docs/spec.md"])
+def test_run_count_matches_the_benchmark_file(name: str) -> None:
+    record = (ROOT / "docs" / "benchmark.md").read_text(encoding="utf-8")
+    runs = re.findall(r"median of (\d+) runs", record)
+    text = (ROOT / name).read_text(encoding="utf-8")
+    said_runs = re.findall(r"median of (\w+) runs", text)
+    assert runs and said_runs
+    assert {WORDS[word] for word in said_runs} == {int(n) for n in runs}
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["README.md", "docs/benchmark.md", "docs/spec.md", "docs/adr/0015-benchmark.md"],
+)
+def test_recorded_timings_are_dated_against_the_package(name: str) -> None:
+    text = (ROOT / name).read_text(encoding="utf-8")
+    assert "before the dbt_utils package was added" in text
+
+
+@pytest.mark.parametrize("name", ["README.md", "DATA.md"])
+def test_committed_synthetic_numbers_are_named(name: str) -> None:
+    golden = "tests/golden/seed1_months2_small.json"
+    data = json.loads((ROOT / golden).read_text(encoding="utf-8"))
+    assert data["note"].startswith("Synthetic data from synthbiz. All rights")
+    text = (ROOT / name).read_text(encoding="utf-8")
+    assert golden in text and "docs/screenshots" in text
+    assert "No data file" not in text and "No example data file" not in text

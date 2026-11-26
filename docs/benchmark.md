@@ -2,7 +2,9 @@
 
 Synthetic data from synthbiz. All rights reserved by Mehmet Tuzunkan.
 
-This file is written by `python scripts/benchmark.py`. The text outside the tables is part of the script, so a rerun keeps it.
+This file is written by `python scripts/benchmark.py`. The text outside the tables is part of the script, so a rerun keeps it. A note marked as added by hand is not.
+
+Note added by hand: the timings in the tables were recorded before the dbt_utils package was added to the project, and the benchmark was not rerun since. A rerun drops this note. Check: `git cat-file -e b90bd59:packages.yml` fails, and `git diff b90bd59 -- docs/benchmark.md` changes no table row.
 
 Machine: Apple M4, 16 GB, Darwin arm64, Python 3.13.13.
 Seed 1, median of 3 runs. Reports: trial balance, income statement, balance sheet.

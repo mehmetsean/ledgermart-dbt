@@ -4,6 +4,8 @@ Synthetic data from synthbiz. All rights reserved by Mehmet Tuzunkan.
 
 This page holds the per-model notes. The short version is in the [README](../README.md), the design is in [design.md](design.md) and the decisions are in [adr](adr).
 
+Run the commands on this page from the repo folder, after `make setup` and `. .venv/bin/activate`.
+
 ## Layers
 
 ```mermaid

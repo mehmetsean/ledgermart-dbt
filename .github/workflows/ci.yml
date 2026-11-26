@@ -15,7 +15,7 @@ concurrency:
 jobs:
   test:
     name: test
-    timeout-minutes: 60
+    timeout-minutes: 100
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","tuzunko-local"]') || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -41,6 +41,7 @@ jobs:
       - run: sqlfluff lint --dialect duckdb .
       - run: dbt --version
       - run: dbt deps
+      - run: git diff --exit-code package-lock.yml
       - run: pytest
 
   ci:
