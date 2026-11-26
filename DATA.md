@@ -2,7 +2,7 @@
 
 All data in this repo is synthetic. No input data set is stored in the repo: a test run generates it with synthbiz. Some tests hold small hand-written rows.
 
-Committed files with numbers derived from synthetic data: tests/golden/seed1_months2_small.json holds key numbers for seed 1 and carries the notice "Synthetic data from synthbiz. All rights reserved by Mehmet Tuzunkan." The screenshots in docs/screenshots show pages of a site built from synthetic data (seed 1, 12 months, small size). Check the golden file: `python scripts/update_golden.py --check`.
+Committed files with numbers derived from synthetic data: tests/golden/seed1_months2_small.json holds key numbers for seed 1 and carries the notice "Synthetic data from synthbiz. All rights reserved by Mehmet Tuzunkan." docs/benchmark.md holds row counts, journal line counts and timings measured on synthetic data (seed 1) and carries the same notice; README.md, docs/spec.md and docs/adr/0015-benchmark.md quote or summarize some of them. The screenshots in docs/screenshots show pages of a site built from synthetic data (seed 1, 12 months, small size). Check the golden file: `python scripts/update_golden.py --check`.
 
 Used: models are built on output of synthbiz (https://github.com/mehmetsean/synthbiz, tag v0.2.0, commit e60de623bba11135dac1794a8e883bcc9b02face). The synthbiz LICENSE file at that commit reads: Copyright (c) 2026 Mehmet Tuzunkan. All rights reserved. Check: `gh api "repos/mehmetsean/synthbiz/contents/LICENSE?ref=e60de623bba11135dac1794a8e883bcc9b02face" --jq .content | base64 -d | head -1`
 

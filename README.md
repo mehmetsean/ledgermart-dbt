@@ -88,7 +88,7 @@ With `.venv` activated, `python scripts/benchmark.py` compares the layered build
 - Not built: the dashboard that the exposure names.
 - Not built: report columns in currency units. The report models keep integer cents.
 - CI does not upload the dbt artifacts.
-- No input data set is stored in the repo. The file tests/golden/seed1_months2_small.json is committed: it holds key numbers derived from synthetic data and carries the notice. The screenshots in docs/screenshots show numbers from a synthetic data build.
+- No input data set is stored in the repo. The file tests/golden/seed1_months2_small.json is committed: it holds key numbers derived from synthetic data and carries the notice. The file docs/benchmark.md holds counts and timings measured on synthetic data and carries it too. The screenshots in docs/screenshots show numbers from a synthetic data build.
 - No scheduler ran in this repo. The mapping to Airflow and Dagster tasks is text only.
 - The checks run on one Python version. The CI workflow runs the same commands as the local check.
 - The benchmark covers at most about thirty thousand journal lines on one machine.

@@ -193,3 +193,9 @@ def test_committed_synthetic_numbers_are_named(name: str) -> None:
     text = (ROOT / name).read_text(encoding="utf-8")
     assert golden in text and "docs/screenshots" in text
     assert "No data file" not in text and "No example data file" not in text
+    named = [line for line in text.split("\n") if golden in line]
+    named = [line for line in named if "docs/screenshots" in line]
+    assert named and all("docs/benchmark.md" in line for line in named)
+    record = (ROOT / "docs" / "benchmark.md").read_text(encoding="utf-8")
+    assert data["note"] in record
+
