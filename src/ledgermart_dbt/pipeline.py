@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
-from ledgermart_dbt.loader import PATH_RULE, bad_path, load_raw
+from ledgermart_dbt.loader import PATH_RULE, SIDE_ENDS, bad_path, load_raw
 from ledgermart_dbt.site import write_site
 
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -29,8 +29,7 @@ OUTPUTS = [
     "source",
     "source.owner",
     "pipeline.duckdb",
-    "pipeline.duckdb.wal",
-    "pipeline.duckdb.tmp",
+    *(f"pipeline.duckdb{end}" for end in SIDE_ENDS),
     "target",
     "logs",
     "site",

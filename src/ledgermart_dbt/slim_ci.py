@@ -8,7 +8,14 @@ import unicodedata
 from collections.abc import Sequence
 from pathlib import Path
 
-from ledgermart_dbt.loader import PATH_RULE, bad_path, linked_side_files, names_link
+from ledgermart_dbt.loader import (
+    PATH_RULE,
+    SIDE_ENDS,
+    WAL_ENDS,
+    bad_path,
+    linked_side_files,
+    names_link,
+)
 from ledgermart_dbt.pipeline import (
     DBT,
     ROOT,
@@ -20,10 +27,8 @@ from ledgermart_dbt.pipeline import (
 )
 
 MAX_MANIFEST = 100_000_000
-SCHEMAS = ("main", "raw", "audit")
+SCHEMAS = ("main", "raw", "dq_failures")
 CATALOGS = ("system", "temp")
-WAL_ENDS = (".wal", ".wal.checkpoint", ".wal.recovery")
-SIDE_ENDS = (*WAL_ENDS, ".tmp")
 
 
 class StateError(Exception):
@@ -54,7 +59,7 @@ def is_manifest(parsed: object) -> bool:
 
 
 def check_state(state: Path) -> None:
-    if state.is_symlink():
+    if names_link(state):
         raise StateError(f"state folder is a link: {state}")
     if not state.exists():
         raise StateError(f"state folder not found: {state}")
@@ -79,7 +84,7 @@ def inside(path: Path, folder: Path) -> bool:
 
 
 def check_database(db: Path, state: Path) -> Path:
-    if db.is_symlink() or not db.is_file():
+    if names_link(db) or not db.is_file():
         raise StateError(f"database is not a regular file: {db}")
     full = db.resolve()
     if inside(full, state):
@@ -95,7 +100,8 @@ def check_database(db: Path, state: Path) -> Path:
 
 
 def folded(name: str) -> str:
-    return unicodedata.normalize("NFC", name.casefold())
+    decomposed = unicodedata.normalize("NFD", name)
+    return unicodedata.normalize("NFD", decomposed.casefold())
 
 
 def side_path(path: Path, db: Path) -> bool:

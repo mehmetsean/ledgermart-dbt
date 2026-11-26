@@ -44,6 +44,11 @@ models:
 
   - name: stg_journal_lines
     description: "Staging view of raw.journal_lines. One row per journal line. Renamed, cast and trimmed, no joins. Money stays in integer cents. Synthetic data."
+    data_tests:
+      - dbt_utils.equal_rowcount:
+          name: stg_journal_lines_rows_match_raw
+          arguments:
+            compare_model: source('raw', 'journal_lines')
     columns:
       - name: line_id
         description: "Line id."

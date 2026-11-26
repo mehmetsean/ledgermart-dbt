@@ -2,7 +2,9 @@
 
 Synthetic data from synthbiz. All rights reserved by Mehmet Tuzunkan.
 
-This file is written by `python scripts/benchmark.py`. The text outside the tables is part of the script, so a rerun keeps it.
+This file is written by `python scripts/benchmark.py`. The text outside the tables is part of the script, so a rerun keeps it. A note marked as added by hand is not.
+
+Note added by hand: the timings in the tables were recorded before the dbt_utils package was added to the project, and the benchmark was not rerun since. A rerun drops this note. Check: `git cat-file -e b90bd59:packages.yml` fails, and `git diff b90bd59 -- docs/benchmark.md` changes no table row.
 
 Machine: Apple M4, 16 GB, Darwin arm64, Python 3.13.13.
 Seed 1, median of 3 runs. Reports: trial balance, income statement, balance sheet.
@@ -11,12 +13,13 @@ Seed 1, median of 3 runs. Reports: trial balance, income statement, balance shee
 
 1. `uv venv .venv`
 2. `uv pip install --python .venv/bin/python -e ".[dev,dbt]"`
-3. `. .venv/bin/activate && python scripts/benchmark.py`
+3. `. .venv/bin/activate && dbt deps`
+4. `python scripts/benchmark.py --machine 'Apple M4, 16 GB'`
 
 Options: `--cases 1:small 12:large` picks months and synthbiz size, `--runs 5`
-sets the number of runs, `--out path` sets the file. Set `TMPDIR` to put the
-temporary data on another disk. The default cases are 1:small, 12:small,
-12:large and 36:large (seed 1).
+sets the number of runs, `--machine text` adds text to the machine line and
+`--out path` sets the file. Set `TMPDIR` to put the temporary data on another
+disk. The default cases are 1:small, 12:small, 12:large and 36:large (seed 1).
 
 ## What is timed
 

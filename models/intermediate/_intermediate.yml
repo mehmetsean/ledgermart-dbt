@@ -80,7 +80,7 @@ models:
         data_tests:
           - not_null
       - name: signed_amount_cents
-        description: "Amount in cents that is positive when the line moves the account in its normal direction. Debit minus credit for debit-normal accounts, credit minus debit for credit-normal accounts."
+        description: "{{ doc('signed_amount') }}"
       - name: memo
         description: "Free text memo."
       - name: source_type

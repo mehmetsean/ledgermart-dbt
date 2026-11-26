@@ -256,6 +256,14 @@ def test_no_external_urls_or_dashes_in_pages(site: Path) -> None:
             assert url == "https://www.linkedin.com/in/mstuzunkan", (name, url)
 
 
+def test_dbt_docs_file_embeds_package_macros(site: Path) -> None:
+    text = (site / "dbt-docs" / "index.html").read_text(encoding="utf-8")
+    assert "macro.dbt." in text
+    assert "macro.dbt_utils." in text
+    notices = (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
+    assert "site/dbt-docs/index.html" in notices
+
+
 def test_pages_carry_notice_and_disclaimer(site: Path) -> None:
     for name in PAGES:
         text = (site / name).read_text(encoding="utf-8")

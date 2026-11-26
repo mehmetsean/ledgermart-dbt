@@ -19,7 +19,7 @@ models:
 
 data_tests:
   +store_failures: true
-  +schema: audit
+  +schema: dq_failures
 
 on-run-start:
   - "{{ create_dq_results() }}"

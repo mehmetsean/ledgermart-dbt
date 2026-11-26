@@ -89,7 +89,8 @@ def test_every_model_and_column_has_a_description(built: dict[str, Path]) -> Non
 def test_every_source_table_has_freshness_config(built: dict[str, Path]) -> None:
     manifest = read_manifest(built["work"])
     every = list(manifest["sources"].values())
-    assert sorted(s["source_name"] for s in every) == ["audit"] + ["raw"] * len(TABLES)
+    names = ["dq_failures"] + ["raw"] * len(TABLES)
+    assert sorted(s["source_name"] for s in every) == names
     sources = [s for s in every if s["source_name"] == "raw"]
     assert sorted(s["name"] for s in sources) == sorted(TABLES)
     for item in sources:

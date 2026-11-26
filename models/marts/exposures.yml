@@ -1,0 +1,15 @@
+version: 2
+
+exposures:
+  - name: finance_dashboard
+    label: "Finance dashboard (not built)"
+    type: dashboard
+    maturity: low
+    description: "An example reader of the report models. No dashboard is built in this repo. The entry shows which models such a dashboard would depend on. Synthetic data."
+    owner:
+      name: Mehmet Tuzunkan
+    depends_on:
+      - ref('rpt_income_statement_monthly')
+      - ref('rpt_balance_sheet_monthly')
+      - ref('rpt_ar_aging')
+      - ref('rpt_ap_aging')

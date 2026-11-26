@@ -18,7 +18,7 @@ Use option 3.
 - The inputs are one state folder with the production manifest and the production database file. The script only reads them. It copies the database into the output folder, and dbt writes only to that copy, so every run starts from a fresh copy. The run also runs the tests of the selected nodes.
 - The state manifest is checked before dbt starts, so a missing or broken folder gives one clear line.
 - The output path is resolved once, and the folder must be new or empty and outside the state folder, so the production manifest is not overwritten.
-- The database must lie outside the state folder, and neither it nor a side file may be a symbolic link. It is refused when a `.wal`, `.wal.checkpoint` or `.wal.recovery` file lies next to it, because a copy of the main file alone could miss changes. It is refused when the part of its name before the first dot is a schema name (`main`, `raw`, `audit`) or a DuckDB name (`system`, `temp`).
+- The database must lie outside the state folder, and neither it nor a side file may be a symbolic link. It is refused when a `.wal`, `.wal.checkpoint` or `.wal.recovery` file lies next to it, because a copy of the main file alone could miss changes. It is refused when the part of its name before the first dot is a schema name (`main`, `raw`, `dq_failures`) or a DuckDB name (`system`, `temp`).
 
 ## Consequences
 - The selection is checked by tests on local folders.

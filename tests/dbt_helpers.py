@@ -97,8 +97,9 @@ def unit_test_names(manifest: dict[str, Any], folder: str) -> list[str]:
 
 def copy_project(target: Path) -> Path:
     target.mkdir(parents=True, exist_ok=True)
-    for name in ("models", "macros"):
+    for name in ("models", "macros", "dbt_packages"):
         shutil.copytree(ROOT / name, target / name)
     shutil.copytree(ROOT / "tests" / "singular", target / "tests" / "singular")
-    shutil.copy(ROOT / "dbt_project.yml", target / "dbt_project.yml")
+    for name in ("dbt_project.yml", "packages.yml", "package-lock.yml"):
+        shutil.copy(ROOT / name, target / name)
     return target

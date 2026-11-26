@@ -1,12 +1,14 @@
 .PHONY: setup check data build test docs bench all
 
 PYTHON = .venv/bin/python
+DBT = .venv/bin/dbt
 WORK = build/pipeline
 RUN = $(PYTHON) scripts/run_pipeline.py --work "$(WORK)"
 
 setup:
 	uv venv --clear .venv
 	uv pip install --python .venv/bin/python -e ".[dev,dbt]"
+	$(DBT) deps
 
 check:
 	. .venv/bin/activate && scripts/check_all.sh

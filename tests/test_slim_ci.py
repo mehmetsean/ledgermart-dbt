@@ -18,6 +18,7 @@ from ledgermart_dbt.slim_ci import (
     SCHEMAS,
     StateError,
     check_state,
+    folded,
     main,
     side_path,
     slim_command,
@@ -69,7 +70,9 @@ def digest(path: Path) -> str:
 
 
 def descendants(manifest: dict[str, Any], start: str) -> set[str]:
-    nodes = {**manifest["nodes"], **manifest["unit_tests"]}
+    nodes: dict[str, Any] = {}
+    for kind in ("nodes", "unit_tests", "exposures"):
+        nodes.update(manifest[kind])
     found = {start}
     grew = True
     while grew:
@@ -131,6 +134,7 @@ def test_changed_model_selects_it_and_its_children(
     manifest = json.loads(before)
     expected = descendants(manifest, "model.ledgermart.fct_ar_open_item")
     assert set(results) == expected
+    assert results.pop("exposure.ledgermart.finance_dashboard") == "no-op"
     assert set(results.values()) <= {"success", "pass"}
     assert (state / "manifest.json").read_bytes() == before
 
@@ -258,6 +262,7 @@ def test_copy_with_another_file_name_works(
     assert run_slim(built["work"] / "target", db, tmp_path / "out", project) == 0
     results = ran(tmp_path / "out")
     assert "model.ledgermart.int_ar_open_items" in results
+    assert results.pop("exposure.ledgermart.finance_dashboard") == "no-op"
     assert set(results.values()) <= {"success", "pass"}
 
 
@@ -306,6 +311,31 @@ def test_linked_state_folder(
     link.symlink_to(folders["state"])
     text = refused(capsys, link, folders["db"], folders["out"])
     assert text == f"slim ci failed: state folder is a link: {link}"
+
+
+@pytest.mark.parametrize("flag", ["state", "db"])
+@pytest.mark.parametrize("spelling", ["{}", "{}/.", "zz/../{}", "./zz/../{}"])
+def test_input_that_names_a_link_is_refused(
+    folders: dict[str, Path],
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    flag: str,
+    spelling: str,
+) -> None:
+    root = folders["root"]
+    (root / "link").symlink_to(folders[flag])
+    monkeypatch.setattr("ledgermart_dbt.slim_ci.run", no_run)
+    monkeypatch.chdir(root)
+    given = Path(spelling.format("link"))
+    paths = {"state": folders["state"], "db": folders["db"], flag: given}
+    before = everything(root)
+    text = refused(capsys, paths["state"], paths["db"], folders["out"])
+    reason = {
+        "state": "state folder is a link",
+        "db": "database is not a regular file",
+    }[flag]
+    assert text == f"slim ci failed: {reason}: {given}"
+    assert everything(root) == before
 
 
 def test_state_without_manifest(
@@ -422,11 +452,11 @@ def test_missing_database(
     "name",
     [
         *(f"{s}.duckdb" for s in (*SCHEMAS, "system", "temp")),
-        "AUDIT.db",
+        "DQ_FAILURES.db",
         "raw",
         "raw.prod.duckdb",
         ".main.duckdb",
-        "audit.v2.duckdb",
+        "dq_failures.v2.duckdb",
     ],
 )
 def test_database_named_like_a_schema(
@@ -825,3 +855,14 @@ def test_side_path_compares_folders_not_text(tmp_path: Path, same: bool) -> None
     folder = "alias" if same else "b"
     out = tmp_path / folder / "x.duckdb.wal" / "run"
     assert side_path(out, tmp_path / "a" / "x.duckdb") is same
+
+
+@pytest.mark.parametrize(
+    "left,right",
+    [
+        ("\u1fb4", "\u1fb3\u0301"),
+        ("D\u00c9.WAL", "de\u0301.wal"),
+    ],
+)
+def test_folded_matches_other_spellings(left: str, right: str) -> None:
+    assert folded(left) == folded(right)
