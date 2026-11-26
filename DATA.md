@@ -12,4 +12,4 @@ Check: `gh api repos/mehmetsean/synthbiz/commits/e60de623bba11135dac1794a8e883bc
 
 Invented, not from synthbiz: `scripts/make_second_load.py` copies a synthbiz folder and changes `vendors.csv` so that the vendor snapshot has history to show. The first vendor gets the suffix " Group" on its name, the second gets 15 more days of terms, and a vendor V-9001 named Invented Supply Co is added. These three changes are made up. The copy has a note file (SECOND_LOAD_INVENTED.txt) and the manifest key `invented_second_load`. Synthetic data, same notice as the rest. Only vendors are changed, a customer second load is not built. Check: `pytest --no-cov tests/test_second_load.py tests/test_snapshots.py`.
 
-No real ledger, bank or company data is used or stored. Any example file is planned to carry the same all rights reserved notice as the code.
+No real ledger, bank or company data is used or stored. No example data file is stored in the repo.

@@ -14,29 +14,39 @@ Build the site with the default settings (seed 1, 12 months, small size). The ho
 
 1. `uv venv .venv`
 2. `uv pip install --python .venv/bin/python -e ".[dev,dbt]"`
-3. `. .venv/bin/activate && python scripts/build_site.py`
-4. Open `site/index.html` in a browser.
+3. `. .venv/bin/activate && dbt deps` downloads the one dbt package. It needs a network connection. Without the package dbt stops.
+4. `python scripts/build_site.py`
+5. Open `site/index.html` in a browser.
 
 The site is built on your machine by that one command: it generates synthetic data, loads it, runs `dbt build` and `dbt docs generate`, and writes plain HTML and CSS. It has a walkthrough with numbers read from the built database, the dbt docs and a limits page. There is no hosted copy yet. Two screenshots are in [docs/screenshots](docs/screenshots).
 
-To run the whole pipeline: `make setup`, then `make all`. It generates synthetic data, loads it, runs the snapshot, source freshness and `dbt build`, and writes the docs site to `build/pipeline/site`, with one timing line per step. It stops at the first failed step. See [docs/orchestration.md](docs/orchestration.md).
+To run the whole pipeline: `make setup` (it also runs `dbt deps`), then `make all`. It generates synthetic data, loads it, runs the snapshot, source freshness and `dbt build`, and writes the docs site to `build/pipeline/site`, with one timing line per step. It stops at the first failed step. See [docs/orchestration.md](docs/orchestration.md).
 
-To run the full local check (lint, types, tests): `. .venv/bin/activate && scripts/check_all.sh`. Optional: set `LEDGERMART_LICENSE_TEMPLATE` to the path of the license template file to run the template comparison test. Set `BROWSER_CHECK_DIR` to a folder that holds node, playwright and its browser to run the browser check of the site (desktop and 375 px, no overflow, no console errors, no outside requests, on the three pages written here). A test whose variable is not set is skipped, and pytest lists it in the summary. CI does not run the browser check. The numbers on the home page come from the build output.
+To run the full local check (lint, types, tests): `. .venv/bin/activate && scripts/check_all.sh`. It took about 29 minutes in one run on one machine. No script records this time. A quick subset that builds no dbt models: `pytest --no-cov tests/test_version.py tests/test_license.py tests/test_readme_numbers.py tests/test_loader_tiny.py`. Optional: set `LEDGERMART_LICENSE_TEMPLATE` to the path of the license template file to run the template comparison test. Set `BROWSER_CHECK_DIR` to a folder that holds node, playwright and its browser to run the browser check of the site (desktop and 375 px, no overflow, no console errors, no outside requests, on the three pages written here). A test whose variable is not set is skipped, and pytest lists it in the summary. CI does not run the browser check. The numbers on the home page come from the build output.
 
-To run the models by hand: load the raw tables with `python scripts/load_raw.py <synthbiz folder> ledgermart.duckdb`, then `dbt build --profiles-dir profiles/duckdb`. The database path comes from the environment variable `LEDGERMART_DB` and defaults to `ledgermart.duckdb`. The profile holds no credentials. The loader refuses a resolved path that holds `*`, `?`, `[`, `]`, `#` or a backslash. It also refuses a database whose `.wal`, `.tmp`, `.wal.checkpoint` or `.wal.recovery` side file is a symbolic link or holds one. Hard links are not detected.
+To run the models by hand, after `dbt deps`:
+
+1. `python -P -m synthbiz generate --seed 1 --months 12 --size small --out build/data`
+2. `python scripts/load_raw.py build/data ledgermart.duckdb`
+3. `dbt build --profiles-dir profiles/duckdb`
+
+If you load a different data set into the same database, run `dbt build --full-refresh --profiles-dir profiles/duckdb`. Without it the incremental table can keep rows of the old data. The vendor snapshot is not reset and keeps its history.
+
+The database path comes from the environment variable `LEDGERMART_DB` and defaults to `ledgermart.duckdb`. The profile holds no credentials. The loader refuses a resolved path that holds `*`, `?`, `[`, `]`, `#` or a backslash. It also refuses a database whose `.wal`, `.tmp`, `.wal.checkpoint` or `.wal.recovery` side file is a symbolic link or holds one. Hard links are not detected.
 
 ## What is built
 
-Everything in [docs/spec.md](docs/spec.md) is built, except the items named as planned under Honest limits.
+The list below is what is built. Parts of the first plan that are not built are listed under Honest limits.
 
 - Raw loader (scripts/load_raw.py): checks synthbiz files against their manifest, then loads them to DuckDB.
 - Staging views, intermediate tables and four dimensions (models/staging, models/intermediate, models/marts).
 - Facts and reports: `fct_gl_line` (incremental), `fct_trial_balance_monthly`, `rpt_income_statement_monthly`, `rpt_balance_sheet_monthly`, the AR and AP open item facts and aging reports, and `fct_cash_bridge_monthly`.
 - Semantic layer: five semantic models and eight metrics, checked against plain SQL.
 - Vendor snapshot with a script for an invented second load.
-- Twelve singular tests (tests/singular), failed rows in the `audit` schema and the view `dq_test_summary`.
+- Twelve singular tests (tests/singular), failed rows in the `dq_failures` schema and the view `dq_test_summary`.
 - A planted break for each singular test, property-based tests over random seeds, and a golden file of key numbers for seed 1 (tests/golden).
 - A benchmark against naive report queries (docs/benchmark.md).
+- A dbt exposure (`finance_dashboard`, for a dashboard that is not built here), doc blocks for finance terms (models/docs.md) and one test from the dbt_utils package: the staging journal lines have as many rows as the raw table (tests/test_project_parts.py).
 - The static docs site (scripts/build_site.py) with a browser check.
 - A local pipeline runner (scripts/run_pipeline.py) with Make targets.
 - A slim CI script (scripts/slim_ci.py) that builds changed models and their children and runs their tests ([docs/ci.md](docs/ci.md)). Its inputs are one local state folder with the production manifest and the production database file, which it only reads. It copies the database into a new or empty output folder, and dbt writes only to that copy. It was never run against a remote artifact store.
@@ -66,8 +76,19 @@ flowchart LR
 - Slim CI runs on local folders and a full copy of the DuckDB file. `--defer` gives no benefit in this setup: every parent that is not selected must already be in the production database file, and no tested run succeeds because of it. In the tested cases, a change to `macros/generate_schema_name.sql`, a change to the hook macros in `macros/dq_results.sql` and a new hook entry in `dbt_project.yml` select nothing ([docs/ci.md](docs/ci.md)). No remote artifact store was used.
 - Data is synthetic, generated by synthbiz at the pinned commit (see DATA.md), and from one fictional company. The models are a teaching and reference design. They are not a certified chart of accounts, GAAP or IFRS guidance, or a close or compliance tool.
 - There is no year end close. The balance sheet carries a net income to date row.
-- A model version demonstration is planned and not built.
-- Tests that use the labels file of planted anomalies to show that the data quality checks see them are planned and not built.
+- Not built: a model version demonstration (two versions of `dim_account`).
+- Not built: tests that use the labels file of planted anomalies. Nothing here shows that the dbt tests find those anomalies. The tests encode accounting rules, and their planted breaks are the ones in tests/.
+- Not built: a cross-check of the dbt tests against the checks of synthbiz.
+- Not built: a customer snapshot. Only vendors have history.
+- Not built: a script that rebuilds every number in this file. tests/test_readme_numbers.py checks some of them against repo files.
+- Not built: a timing comparison of incremental and full refresh runs. The tests compare their rows only.
+- The benchmark uses seed 1 and the median of three runs in the recorded file. It does not time the dbt tests or report the database size.
+- Not built: a docs/walkthrough.md that follows one entry with queries. The walkthrough page of the site shows totals and no queries.
+- The dbt package check is a single row count test. It passes when the staging view is empty. No dbt_expectations, recency or expression checks are used.
+- Not built: the dashboard that the exposure names.
+- Not built: report columns in currency units. The report models keep integer cents.
+- CI does not upload the dbt artifacts.
+- No example data file is stored in the repo.
 - No scheduler ran in this repo. The mapping to Airflow and Dagster tasks is text only.
 - The checks run on one Python version. The CI workflow runs the same commands as the local check.
 - The benchmark covers at most about thirty thousand journal lines on one machine.

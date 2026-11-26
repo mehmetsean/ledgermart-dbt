@@ -4,8 +4,8 @@ Synthetic data from synthbiz. All rights reserved by Mehmet Tuzunkan.
 
 ## What runs locally
 
-1. `make setup`
-2. `. .venv/bin/activate && scripts/check_all.sh` runs ruff, the format check, mypy, sqlfluff, `dbt --version` and pytest. `make check` runs the same script.
+1. `make setup` installs the Python packages and runs `dbt deps`.
+2. `. .venv/bin/activate && scripts/check_all.sh` runs ruff, the format check, mypy, sqlfluff, `dbt --version`, `dbt deps` and pytest. `make check` runs the same script.
 3. `make all` runs the data pipeline (see [orchestration.md](orchestration.md)). It does not run pytest.
 
 ## GitHub workflow
@@ -18,7 +18,7 @@ Synthetic data from synthbiz. All rights reserved by Mehmet Tuzunkan.
 
 `dbt build --select state:modified+ --defer --state <production artifacts> --full-refresh`
 
-It builds the nodes that differ from the production manifest, and their children, and it runs their tests. Use only a state folder from a run you trust. It was never run against a remote artifact store. Fetching and storing artifacts is not part of this repo.
+It builds the nodes that differ from the production manifest, and their children, and it runs their tests. When a report model is selected, the run results also list the exposure `finance_dashboard` as `no-op`. Use only a state folder from a run you trust. It was never run against a remote artifact store. Fetching and storing artifacts is not part of this repo.
 
 ### Try it
 
@@ -33,13 +33,14 @@ The run writes `database/` (the copy), `target/` (the new artifacts) and `logs/`
 
 ### Rules of the script
 
-- `--state` must be a folder, not a symbolic link, with a `manifest.json` that is a regular file, at most 100 MB, and a dbt manifest.
-- `--db` must be an existing regular file outside the state folder, not a symbolic link. A `.tmp` side folder or file next to it must not be a symbolic link or hold one.
+- `--state`, `--db` and `--out` are refused when the path as given is a symbolic link, or when it is one after `.` and `..` are removed from its text. A symbolic link used as a parent folder is followed.
+- `--state` must be a folder with a `manifest.json` that is a regular file, at most 100 MB, and a dbt manifest.
+- `--db` must be an existing regular file outside the state folder. A `.tmp` side folder or file next to it must not be a symbolic link or hold one.
 - `--db` is refused when a `.wal`, `.wal.checkpoint` or `.wal.recovery` file or folder lies next to it. A database that was not closed cleanly can keep recent changes there, and a copy of the main file alone would miss them. Close every program that uses the database first. The script cannot detect a program that still has the database open.
 - `--db` is refused when the part of its file name before the first dot, with leading dots ignored, is `main`, `raw`, `audit`, `system` or `temp` (in any case). The database is named after that part. The project has schemas called `main`, `raw` and `audit`, and DuckDB uses `system` and `temp` itself.
 - The state folder and `--db` must come from the same production run. The script cannot check this.
-- `--out` is refused when the path as given is a symbolic link, or when it is one after `.` and `..` are removed from its text. A symbolic link used as a parent folder is followed. The resolved path must be new or an empty folder, and must not be the state folder or lie inside it. It must also not be, or lie inside, the path of a side file of `--db`. dbt writes a new `manifest.json`, and this keeps the production one.
-- `--project` picks another project folder. The default is the repo, and the profile is always `profiles/duckdb`. The script runs from a repo checkout.
+- The resolved path must be new or an empty folder, and must not be the state folder or lie inside it. It must also not be, or lie inside, the path of a side file of `--db`. dbt writes a new `manifest.json`, and this keeps the production one.
+- `--project` picks another project folder, which needs its own installed packages (`dbt deps`). The default is the repo, and the profile is always `profiles/duckdb`. The script runs from a repo checkout.
 - No path may hold `*`, `?`, `[`, `]`, `#` or a backslash.
 - The script deletes nothing.
 
