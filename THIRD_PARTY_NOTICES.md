@@ -6,6 +6,7 @@ The optional dbt extra installs dbt-core, dbt-duckdb and dbt-metricflow. Dev too
 
 - dbt-core 1.12.7: Apache-2.0
 - dbt-duckdb 1.11.1: Apache-2 (as the installed metadata says)
+- dbt-adapters (installed with dbt-core): Apache Software License (the license classifier in its installed metadata)
 - dbt-metricflow 0.16.0: Apache-2.0
 - metricflow 0.214.0 (installed with dbt-core and dbt-metricflow): Apache-2.0
 - duckdb 2.0.1: MIT (runtime dependency)
@@ -36,4 +37,8 @@ One dbt package is used by one test. `dbt deps` downloads it into `dbt_packages/
 
 Check after `dbt deps`: `head -2 dbt_packages/dbt_utils/LICENSE` prints the Apache License, Version 2.0 heading.
 
-A generated dbt docs site embeds the source of dbt and dbt_utils macros (in `site/dbt-docs/index.html` after `python scripts/build_site.py`). That source stays under its own Apache-2.0 license and is not covered by the license of this repo. The file also embeds dbt-duckdb macros, under the dbt-duckdb license listed above. Check after a build: `grep -c "macro.dbt_utils." site/dbt-docs/index.html` prints a number above zero.
+A generated dbt docs site embeds the source of macros from dbt-adapters (shown as `macro.dbt.` entries), dbt-duckdb and dbt_utils, in `site/dbt-docs/index.html` after `python scripts/build_site.py`. That source stays under the license of its package, listed here, and is not covered by the license of this repo. Check after a build: `grep -c "macro.dbt_utils." site/dbt-docs/index.html` prints a number above zero.
+
+Check where the macros come from: `python -c "import importlib.metadata as m; print([str(f) for f in m.files('dbt-adapters') if 'global_project' in str(f)][:3])"` prints paths under `dbt/include/global_project`.
+
+The same file is built on the docs page that ships with dbt-core (`dbt/task/docs/index.html`). That page holds bundled third-party JavaScript, for example jQuery UI, with a notice in the file that names the MIT license. The bundled code keeps its own licenses, which are not listed one by one here, and is not covered by the license of this repo. Check after a build: `grep -c "Copyright jQuery Foundation" site/dbt-docs/index.html` prints a number above zero.
