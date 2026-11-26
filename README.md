@@ -44,7 +44,7 @@ The list below is what is built. Parts of the first plan that are not built are 
 - Semantic layer: five semantic models and eight metrics, checked against plain SQL.
 - Vendor snapshot with a script for an invented second load.
 - Twelve singular tests (tests/singular), failed rows in the `dq_failures` schema and the view `dq_test_summary`.
-- A planted break for each singular test, property-based tests over random seeds, and a golden file of key numbers for seed 1 (tests/golden).
+- A planted break for each singular test, property-based tests over random seeds, one 14 month case that crosses a year end, and a golden file of key numbers for seed 1 (tests/golden).
 - A benchmark against naive report queries (docs/benchmark.md).
 - A dbt exposure (`finance_dashboard`, for a dashboard that is not built here), doc blocks for finance terms (models/docs.md) and one test from the dbt_utils package: the staging journal lines have as many rows as the raw table (tests/test_project_parts.py).
 - The static docs site (scripts/build_site.py) with a browser check.
