@@ -131,7 +131,7 @@ def make_parser() -> argparse.ArgumentParser:
         "--db",
         type=folder_arg,
         required=True,
-        help="a copy of the production database, with the same file name",
+        help="a copy of the production database",
     )
     parser.add_argument(
         "--out",

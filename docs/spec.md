@@ -1,6 +1,6 @@
 # ledgermart-dbt spec (v0.1)
 
-Status: the raw loader, the staging views, the intermediate models, the four dimensions, the general ledger line fact, the monthly trial balance, the income statement, the balance sheet, the open item facts, the aging reports, the cash bridge fact, the semantic layer file, the vendor snapshot with an invented second load, the audit schema with the test summary, the mutation tests, the property-based and golden tests, the benchmark, the static docs site and the local pipeline runner are built (see README). The rest is planned. This spec describes planned behavior. Nothing below is built unless the README says so.
+Status: the raw loader, the staging views, the intermediate models, the four dimensions, the general ledger line fact, the monthly trial balance, the income statement, the balance sheet, the open item facts, the aging reports, the cash bridge fact, the semantic layer file, the vendor snapshot with an invented second load, the audit schema with the test summary, the mutation tests, the property-based and golden tests, the benchmark, the static docs site, the local pipeline runner, the slim CI script and the Snowflake and Databricks profile files (never run on a real service) are built (see README). The rest is planned. This spec describes planned behavior. Nothing below is built unless the README says so.
 
 ## Problem
 
@@ -44,7 +44,9 @@ Docs site, built (ADR 0016): `python scripts/build_site.py` generates synthetic 
 
 Orchestration, built (ADR 0017): `scripts/run_pipeline.py` runs generate, load raw, snapshot, source freshness, build and docs generate in that order, stops at the first failure with its exit code and prints one timing line per step. The Make targets `data`, `build`, `test`, `docs`, `bench` and `all` sit next to `setup` and `check`. [orchestration.md](orchestration.md) maps the steps to Airflow and Dagster tasks in text. No scheduler was run.
 
-Profiles. DuckDB is planned to be the only tested profile. Snowflake and Databricks profiles are planned as documentation only, with environment variables and no credentials in the repo.
+Slim CI, built (ADR 0018): `scripts/slim_ci.py` runs `dbt build --select state:modified+ --defer --state <folder> --full-refresh` against two local artifact folders and a copy of the database. tests/test_slim_ci.py checks the selection and the refused inputs. See [ci.md](ci.md). No remote artifact store was used.
+
+Profiles. DuckDB is the only tested profile. Snowflake and Databricks profile files are built as documentation only, with environment variables and no credentials in the repo (see [profiles.md](profiles.md)). They were never run on a real service.
 
 ## Non-goals
 

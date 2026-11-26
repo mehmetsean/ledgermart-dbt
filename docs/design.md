@@ -1,6 +1,6 @@
 # Design
 
-Status: the raw loader, the staging views, the intermediate models, the four dimensions, the general ledger line fact, the monthly trial balance, the income statement, the balance sheet, the open item facts, the aging reports, the cash bridge fact, the semantic layer file, the vendor snapshot with an invented second load, the audit schema with the test summary, the mutation tests, the property-based and golden tests, the benchmark, the static docs site and the local pipeline runner are built (see README). The rest is planned. This page describes the planned design.
+Status: the raw loader, the staging views, the intermediate models, the four dimensions, the general ledger line fact, the monthly trial balance, the income statement, the balance sheet, the open item facts, the aging reports, the cash bridge fact, the semantic layer file, the vendor snapshot with an invented second load, the audit schema with the test summary, the mutation tests, the property-based and golden tests, the benchmark, the static docs site, the local pipeline runner, the slim CI script and the Snowflake and Databricks profile files (never run on a real service) are built (see README). The rest is planned. This page describes the planned design.
 
 ## Problem
 A reader who wants to see how a ledger is modeled in dbt has to find a small project that runs without a cloud account and checks accounting rules (planned). This project is planned to be that reference, built on synthetic data.
@@ -27,6 +27,12 @@ A reader who wants to see how a ledger is modeled in dbt has to find a small pro
 
 ## Local runner
 `scripts/run_pipeline.py` runs six steps in a fixed order, from synthetic data to the docs site, and stops at the first failure (ADR 0017, [orchestration.md](orchestration.md)). No scheduler was run.
+
+## Slim CI
+`scripts/slim_ci.py` builds the changed models and their children on a copy of the database, with the production artifacts in a local folder (ADR 0018, [ci.md](ci.md)).
+
+## Profiles
+DuckDB is the tested profile. The Snowflake and Databricks files were never run on a real service ([profiles.md](profiles.md)).
 
 ## Decisions
 See the records in [docs/adr](adr).

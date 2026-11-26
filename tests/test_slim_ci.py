@@ -11,6 +11,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from ledgermart_dbt.loader import PATH_RULE
+from ledgermart_dbt.pipeline import StepError
 from ledgermart_dbt.slim_ci import (
     MAX_MANIFEST,
     StateError,
@@ -146,6 +147,39 @@ def test_empty_database_fails(built: dict[str, Path], tmp_path: Path) -> None:
     errors = [str(r["message"]) for r in results if r["status"] == "error"]
     assert errors
     assert all("because the relation doesn't exist" in text for text in errors)
+
+
+def test_dbt_exit_code_is_passed_on(
+    folders: dict[str, Path],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def fail(command: list[str], env: dict[str, str]) -> None:
+        raise StepError(2, "command failed")
+
+    monkeypatch.setattr("ledgermart_dbt.slim_ci.run", fail)
+    code = run_slim(folders["state"], folders["db"], folders["out"])
+    assert code == 2
+    assert capsys.readouterr().err == "slim ci failed: command failed\n"
+
+
+def test_ci_doc_matches_the_code() -> None:
+    text = (ROOT / "docs" / "ci.md").read_text("utf-8")
+    command = " ".join(slim_command(Path("<production artifacts>")))
+    assert f"`dbt {command}`" in text
+    assert f"at most {MAX_MANIFEST // 1_000_000} MB" in text
+
+
+def test_copy_with_another_file_name_works(
+    built: dict[str, Path], tmp_path: Path
+) -> None:
+    project = changed_project(tmp_path / "project", "int_ar_open_items")
+    db = tmp_path / "renamed.duckdb"
+    shutil.copyfile(built["db"], db)
+    assert run_slim(built["work"] / "target", db, tmp_path / "out", project) == 0
+    results = ran(tmp_path / "out")
+    assert "model.ledgermart.int_ar_open_items" in results
+    assert set(results.values()) <= {"success", "pass"}
 
 
 def make_state(folder: Path, data: bytes) -> Path:
