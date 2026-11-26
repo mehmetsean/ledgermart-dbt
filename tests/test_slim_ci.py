@@ -470,6 +470,24 @@ def test_roundabout_output_paths_write_nothing(
     assert (state / "manifest.json").read_bytes() == manifest
 
 
+@pytest.mark.parametrize("out", ["link", "zz/../link", "./zz/../link"])
+def test_output_that_names_a_link_is_refused(
+    folders: dict[str, Path],
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    out: str,
+) -> None:
+    root = folders["root"]
+    (root / "real").mkdir()
+    (root / "link").symlink_to(root / "real")
+    monkeypatch.setattr("ledgermart_dbt.slim_ci.run", no_run)
+    monkeypatch.chdir(root)
+    before = everything(root)
+    text = refused(capsys, folders["state"], folders["db"], Path(out))
+    assert text == f"slim ci failed: output is not a folder: {Path(out)}"
+    assert everything(root) == before
+
+
 def test_resolved_output_is_what_dbt_gets(
     folders: dict[str, Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -549,7 +567,9 @@ def link_side_file(root: Path, db: Path, kind: str) -> Path:
     return side
 
 
-@pytest.mark.parametrize("kind", [".wal", ".tmp", "inside"])
+@pytest.mark.parametrize(
+    "kind", [".wal", ".tmp", ".wal.checkpoint", ".wal.recovery", "inside"]
+)
 def test_linked_database_side_file(
     folders: dict[str, Path],
     capsys: pytest.CaptureFixture[str],
@@ -563,7 +583,9 @@ def test_linked_database_side_file(
     assert not folders["out"].exists()
 
 
-@pytest.mark.parametrize("kind", [".wal", ".tmp", "inside"])
+@pytest.mark.parametrize(
+    "kind", [".wal", ".tmp", ".wal.checkpoint", ".wal.recovery", "inside"]
+)
 def test_loader_refuses_a_linked_side_file(tmp_path: Path, kind: str) -> None:
     root = tmp_path.resolve()
     db = root / "load.duckdb"

@@ -18,7 +18,7 @@ Use option 3.
 - The inputs are one state folder with the production manifest and a copy of the database. The output folder is the only other folder. The run also runs the tests of the selected nodes.
 - The state manifest is checked before dbt starts, so a missing or broken folder gives one clear line.
 - The output path is resolved once, and the folder must be new or empty and outside the state folder, so the production manifest is not overwritten.
-- The database must lie outside the state folder and have no linked side file.
+- The database must lie outside the state folder, and neither it nor a side file may be a symbolic link. Hard links are not detected.
 
 ## Consequences
 - The selection is checked by tests on local folders.

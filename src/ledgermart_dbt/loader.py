@@ -2,6 +2,7 @@ import argparse
 import csv
 import hashlib
 import json
+import os
 import re
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -133,9 +134,13 @@ def select_sql(table: str, spec: dict[str, Any]) -> str:
     return ", ".join(parts)
 
 
+def names_link(path: Path) -> bool:
+    return path.is_symlink() or Path(os.path.normpath(path)).is_symlink()
+
+
 def linked_side_files(db: Path) -> list[Path]:
     found: list[Path] = []
-    for end in (".wal", ".tmp"):
+    for end in (".wal", ".tmp", ".wal.checkpoint", ".wal.recovery"):
         side = db.with_name(db.name + end)
         if side.is_symlink():
             found.append(side)

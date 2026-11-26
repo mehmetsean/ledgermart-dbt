@@ -123,6 +123,19 @@ def test_roundabout_out_path_still_checks_links(tmp_path: Path) -> None:
     assert not (out / "missing").exists()
 
 
+def test_roundabout_path_to_a_linked_out_folder(tmp_path: Path) -> None:
+    db, docs, out = build(tmp_path.resolve())
+    real = tmp_path / "real"
+    real.mkdir()
+    out.symlink_to(real, target_is_directory=True)
+    roundabout = tmp_path.resolve() / "zz" / ".." / "site"
+    message = f"refusing a linked folder: {roundabout}"
+    with pytest.raises(SiteError, match=re.escape(message)):
+        write_site(db, roundabout, docs)
+    assert list(real.iterdir()) == []
+    assert not (tmp_path / "zz").exists()
+
+
 @pytest.mark.parametrize("name", FILES)
 def test_linked_file_is_refused_and_target_untouched(tmp_path: Path, name: str) -> None:
     db, docs, out = build(tmp_path)

@@ -36,9 +36,9 @@ The run writes `target/` (the new artifacts) and `logs/` inside `--out`. For ano
 
 ### Rules of the script
 
-- `--state` must be a folder, not a link, with a `manifest.json` that is a regular file, at most 100 MB, and a dbt manifest.
-- `--db` must be an existing regular file outside the state folder, and its `.wal` and `.tmp` side files must not be or hold links. The script writes into it, so pass a copy and never the production file. The script cannot tell the two apart.
-- `--out` must be new or an empty folder, not a link, and must not be the state folder or lie inside it. These rules apply to the path after `..` and links are resolved. dbt writes a new `manifest.json`, and this keeps the production one.
+- `--state` must be a folder, not a symbolic link, with a `manifest.json` that is a regular file, at most 100 MB, and a dbt manifest.
+- `--db` must be an existing regular file outside the state folder, not a symbolic link. Its `.wal`, `.tmp`, `.wal.checkpoint` and `.wal.recovery` side files must not be symbolic links or hold any. Hard links are not detected. The script writes into it, so pass a copy and never the production file. The script cannot tell the two apart.
+- `--out` is refused when the path as given is a symbolic link, or when it is one after `.` and `..` are removed from its text. A symbolic link used as a parent folder is followed. The resolved path must be new or an empty folder, and must not be the state folder or lie inside it. dbt writes a new `manifest.json`, and this keeps the production one.
 - `--project` picks another project folder. The default is the repo, and the profile is always `profiles/duckdb`. The script runs from a repo checkout.
 - No path may hold `*`, `?`, `[`, `]`, `#` or a backslash.
 - The script deletes nothing.

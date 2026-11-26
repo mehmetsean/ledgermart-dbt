@@ -6,7 +6,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from ledgermart_dbt.loader import PATH_RULE, bad_path, linked_side_files
+from ledgermart_dbt.loader import PATH_RULE, bad_path, linked_side_files, names_link
 from ledgermart_dbt.pipeline import (
     DBT,
     ROOT,
@@ -84,7 +84,7 @@ def check_database(db: Path, state: Path) -> Path:
 
 
 def check_out(out: Path, state: Path) -> Path:
-    if out.is_symlink():
+    if names_link(out):
         raise StateError(f"output is not a folder: {out}")
     full = out.resolve()
     if inside(full, state):
