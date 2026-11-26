@@ -4,6 +4,7 @@ import os
 import shutil
 import stat
 import sys
+import unicodedata
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -93,10 +94,17 @@ def check_database(db: Path, state: Path) -> Path:
     return full
 
 
+def folded(name: str) -> str:
+    return unicodedata.normalize("NFC", name.casefold())
+
+
 def side_path(path: Path, db: Path) -> bool:
-    parts = {str(part).casefold() for part in (path, *path.parents)}
+    names = {folded(db.name + end) for end in SIDE_ENDS}
     return any(
-        str(db.with_name(db.name + end)).casefold() in parts for end in SIDE_ENDS
+        folded(part.name) in names
+        and part.parent.exists()
+        and part.parent.samefile(db.parent)
+        for part in (path, *path.parents)
     )
 
 

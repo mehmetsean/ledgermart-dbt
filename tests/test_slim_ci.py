@@ -19,6 +19,7 @@ from ledgermart_dbt.slim_ci import (
     StateError,
     check_state,
     main,
+    side_path,
     slim_command,
 )
 
@@ -792,3 +793,35 @@ def test_out_on_a_database_side_path(
     text = refused(capsys, folders["state"], db, out)
     assert text == f"slim ci failed: output folder is a database side file path: {out}"
     assert not out.exists()
+
+
+@pytest.mark.parametrize("alias", ["link", "accent"])
+def test_out_on_a_side_path_spelled_another_way(
+    folders: dict[str, Path],
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    alias: str,
+) -> None:
+    monkeypatch.setattr("ledgermart_dbt.slim_ci.run", no_run)
+    db = folders["db"]
+    out = db.parent / (db.name + ".wal")
+    if alias == "link":
+        link = folders["root"] / "alias"
+        link.symlink_to(db.parent, target_is_directory=True)
+        out = link / out.name
+    else:
+        db = db.rename(db.parent / "pipeline.d\u00e9")
+        out = db.parent / "pipeline.de\u0301.wal"
+    text = refused(capsys, folders["state"], db, out)
+    assert "output folder is a database side file path" in text
+    assert not out.exists()
+
+
+@pytest.mark.parametrize("same", [True, False])
+def test_side_path_compares_folders_not_text(tmp_path: Path, same: bool) -> None:
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    (tmp_path / "alias").symlink_to(tmp_path / "a", target_is_directory=True)
+    folder = "alias" if same else "b"
+    out = tmp_path / folder / "x.duckdb.wal" / "run"
+    assert side_path(out, tmp_path / "a" / "x.duckdb") is same

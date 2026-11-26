@@ -14,9 +14,10 @@ The key names follow the dbt setup pages for [Snowflake](https://docs.getdbt.com
 
 1. Make a folder outside the repo.
 2. Copy one profile file into it and name the copy `profiles.yml`.
-3. Install the matching adapter, `dbt-snowflake` or `dbt-databricks`. No version was tested.
-4. Set every variable in the table of that service.
-5. Run `dbt debug --profiles-dir <your folder>` from the repo folder.
+3. From the repo folder, run `make setup`, then `. .venv/bin/activate`.
+4. Install the matching adapter into that environment: `uv pip install --python .venv/bin/python dbt-snowflake` or `uv pip install --python .venv/bin/python dbt-databricks`. No version was tested.
+5. Set every variable in the table of that service.
+6. Run `dbt debug --profiles-dir <your folder>` from the repo folder.
 
 ## Snowflake (never run on a real service)
 
