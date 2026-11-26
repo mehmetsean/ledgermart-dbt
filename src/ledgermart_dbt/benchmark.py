@@ -240,6 +240,7 @@ def measure_report(raw: Path, work: Path, report: Report, runs: int) -> Result:
 
 
 def measure(raw: Path, work: Path, runs: int) -> list[Result]:
+    raw, work = raw.resolve(), work.resolve()
     return [measure_report(raw, work / f"r{n}", r, runs) for n, r in enumerate(REPORTS)]
 
 

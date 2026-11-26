@@ -1,5 +1,6 @@
 import argparse
 import platform
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -26,12 +27,13 @@ COMMANDS = """
 
 1. `uv venv .venv`
 2. `uv pip install --python .venv/bin/python -e ".[dev,dbt]"`
-3. `. .venv/bin/activate && python scripts/benchmark.py`
+3. `. .venv/bin/activate && dbt deps`
+4. `{run}`
 
 Options: `--cases 1:small 12:large` picks months and synthbiz size, `--runs 5`
-sets the number of runs, `--out path` sets the file. Set `TMPDIR` to put the
-temporary data on another disk. The default cases are 1:small, 12:small,
-12:large and 36:large (seed 1).
+sets the number of runs, `--machine text` adds text to the machine line and
+`--out path` sets the file. Set `TMPDIR` to put the temporary data on another
+disk. The default cases are 1:small, 12:small, 12:large and 36:large (seed 1).
 
 ## What is timed
 
@@ -109,6 +111,17 @@ def make_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def commands(args: argparse.Namespace) -> str:
+    words = ["python", "scripts/benchmark.py"]
+    if args.cases:
+        words += ["--cases", *args.cases]
+    if args.runs != 3:
+        words += ["--runs", str(args.runs)]
+    if args.machine:
+        words += ["--machine", args.machine]
+    return COMMANDS.replace("{run}", shlex.join(words))
+
+
 def cases(args: argparse.Namespace) -> list[str]:
     chosen: list[str] = args.cases or CASES
     return chosen
@@ -132,7 +145,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         + f"\nMachine: {args.machine + ', ' if args.machine else ''}{machine()}.\n"
     )
     text += f"Seed {SEED}, median of {args.runs} runs. Reports: {names}.\n"
-    body = text + COMMANDS + "\n## Results\n\n" + "\n".join(parts) + READING
+    body = text + commands(args) + "\n## Results\n\n" + "\n".join(parts) + READING
     args.out.write_text(body, encoding="utf-8")
     return 0
 

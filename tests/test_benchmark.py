@@ -1,4 +1,5 @@
 import importlib.util
+import re
 import shutil
 import subprocess
 import sys
@@ -140,6 +141,16 @@ def test_measure_returns_one_result_per_report(loaded: Path, tmp_path: Path) -> 
         assert result.naive_s > 0
 
 
+def test_measure_takes_relative_paths(
+    loaded: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shutil.copyfile(loaded, tmp_path / "copy.duckdb")
+    monkeypatch.chdir(tmp_path)
+    results = measure(Path("copy.duckdb"), Path("rel"), 1)
+    assert [r.report for r in results] == [r.name for r in REPORTS]
+    assert (tmp_path / "rel" / "r0" / "built.duckdb").is_file()
+
+
 def test_table_has_a_header_and_one_line_per_result() -> None:
     result = Result("trial balance", 12, 1.5, 0.25, 0.001, 0.01)
     text = table("2 months, size small", 300, [result])
@@ -178,6 +189,18 @@ def test_repeated_cases_add_up_and_the_default_stays() -> None:
     assert module.cases(parser.parse_args([])) == module.CASES
 
 
+def test_recorded_command_keeps_the_options() -> None:
+    module = bench_script()
+    given = ["--cases", "1:small", "--runs", "5", "--machine", "A chip, 8 GB"]
+    text = module.commands(module.make_parser().parse_args(given))
+    assert (
+        "4. `python scripts/benchmark.py --cases 1:small --runs 5 "
+        "--machine 'A chip, 8 GB'`" in text
+    )
+    plain = module.commands(module.make_parser().parse_args([]))
+    assert "4. `python scripts/benchmark.py`" in plain
+
+
 def test_out_expands_a_leading_tilde(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -189,7 +212,10 @@ def test_out_expands_a_leading_tilde(
 def test_committed_benchmark_file_holds_the_script_text() -> None:
     module = bench_script()
     text = (ROOT / "docs" / "benchmark.md").read_text(encoding="utf-8")
-    assert module.COMMANDS in text
+    found = re.search(r"^Machine: (.*), \w+ \w+, Python [\d.]+\.$", text, re.M)
+    assert found is not None
+    args = module.make_parser().parse_args(["--machine", found[1]])
+    assert module.commands(args) in text
     assert module.READING in text
     assert module.CASES == ["1:small", "12:small", "12:large", "36:large"]
     for case in module.CASES:
