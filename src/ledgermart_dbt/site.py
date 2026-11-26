@@ -7,6 +7,8 @@ from pathlib import Path
 
 import duckdb
 
+from ledgermart_dbt.loader import names_link
+
 NOTE = "Synthetic data from synthbiz. All rights reserved by Mehmet Tuzunkan."
 DISCLAIMER = (
     "Decision support only. Not legal, tax, accounting or assurance advice. "
@@ -367,6 +369,9 @@ def write_site(db: Path, out: Path, docs_html: Path) -> list[Path]:
     data = collect(db)
     if not docs_html.is_file():
         raise SiteError(f"dbt docs file not found: {docs_html}")
+    if names_link(out):
+        raise SiteError(f"refusing a linked folder: {out}")
+    out = out.resolve()
     docs = out / "dbt-docs"
     for folder in (out, docs):
         if folder.is_symlink():

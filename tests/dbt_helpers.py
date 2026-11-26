@@ -40,6 +40,7 @@ def run_dbt(command: str, db: Path, work: Path, project: Path = ROOT) -> dict[st
         "DBT_TARGET_PATH": str(work / "target"),
         "DBT_LOG_PATH": str(work / "logs"),
         "DBT_PARTIAL_PARSE": "false",
+        "DBT_SEND_ANONYMOUS_USAGE_STATS": "false",
     }
     done = subprocess.run(
         [str(DBT), *command.split()], env=env, capture_output=True, text=True

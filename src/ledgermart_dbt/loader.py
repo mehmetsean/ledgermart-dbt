@@ -2,6 +2,7 @@ import argparse
 import csv
 import hashlib
 import json
+import os
 import re
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -133,6 +134,21 @@ def select_sql(table: str, spec: dict[str, Any]) -> str:
     return ", ".join(parts)
 
 
+def names_link(path: Path) -> bool:
+    return path.is_symlink() or Path(os.path.normpath(path)).is_symlink()
+
+
+def linked_side_files(db: Path) -> list[Path]:
+    found: list[Path] = []
+    for end in (".wal", ".tmp", ".wal.checkpoint", ".wal.recovery"):
+        side = db.with_name(db.name + end)
+        if side.is_symlink():
+            found.append(side)
+        elif side.is_dir():
+            found += sorted(path for path in side.rglob("*") if path.is_symlink())
+    return found
+
+
 def load_raw(
     source_dir: Path, db_path: Path, loaded_at: datetime | None = None
 ) -> dict[str, int]:
@@ -141,6 +157,9 @@ def load_raw(
     for path in (source_dir, db_path):
         if bad_path(path):
             raise LoaderError(f"{PATH_RULE}: {ascii(str(path))[:500]}")
+    for side in linked_side_files(db_path):
+        text = ascii(str(side))[:500]
+        raise LoaderError(f"linked database side file: {text}")
     schema = read_json(source_dir / "schema.json")
     manifest = read_json(source_dir / "manifest.json")
     try:

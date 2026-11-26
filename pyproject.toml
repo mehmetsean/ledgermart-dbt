@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "ledgermart-dbt"
 dynamic = ["version"]
-description = "Planned: a finance star schema in dbt on DuckDB with accounting tests, built on synthetic data."
+description = "A finance star schema in dbt on DuckDB with accounting tests, built on synthetic data."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "LicenseRef-Proprietary"
@@ -28,6 +28,7 @@ dev = [
     "mypy==2.4.1",
     "sqlfluff==4.5.0",
     "pre-commit==4.7.0",
+    "types-PyYAML==6.0.12.20261122",
     "synthbiz @ git+https://github.com/mehmetsean/synthbiz@e60de623bba11135dac1794a8e883bcc9b02face",
 ]
 

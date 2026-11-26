@@ -32,6 +32,7 @@ def build(work: Path) -> Path:
         "DBT_TARGET_PATH": str(work / "target"),
         "DBT_LOG_PATH": str(work / "logs"),
         "DBT_PARTIAL_PARSE": "false",
+        "DBT_SEND_ANONYMOUS_USAGE_STATS": "false",
     }
     subprocess.run([str(DBT), "build"], env=env, check=True, capture_output=True)
     return db

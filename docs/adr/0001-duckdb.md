@@ -11,4 +11,4 @@ The project needs a warehouse that runs on a laptop and in CI with no account.
 3. DuckDB through dbt-duckdb. One local file and no account.
 
 ## Decision
-Use option 3. The trade-off is dialect and feature gaps against cloud warehouses. Cloud profiles are planned as documentation only and are planned to be marked untested.
+Use option 3. The trade-off is dialect and feature gaps against cloud warehouses. Cloud profiles are documentation only and are marked as never run (see [profiles.md](../profiles.md)).
