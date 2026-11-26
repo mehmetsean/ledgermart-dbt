@@ -41,9 +41,9 @@ What each step does:
 
 ## Work folder
 
-The script writes `source/`, `source.owner`, `pipeline.duckdb`, `target/`, `logs/` and `site/` in the work folder. DuckDB can also write `pipeline.duckdb.wal` and `pipeline.duckdb.tmp` next to the database. The script removes no folder. A later run replaces the files that an earlier run wrote.
+The script writes `source/`, `source.owner`, `pipeline.duckdb`, `target/`, `logs/` and `site/` in the work folder. DuckDB can also write `pipeline.duckdb.wal` and `pipeline.duckdb.tmp` next to the database. The script removes no folder. On any run, a file that already has one of the names a step writes is replaced, and so is its `.tmp` name in `site/`.
 
-- Source files are replaced. After a generate step succeeds, `source.owner` holds the sha256 of `source/manifest.json`. A later run lets synthbiz replace its files in `source/` only when that hash still matches and the manifest says `"synthetic": true`. Hand edits to those files are then lost. Other files in `source/` are left alone.
+- Source files are replaced. After a generate step succeeds, `source.owner` holds the sha256 of `source/manifest.json`. A later run lets synthbiz replace its files in `source/` only when that hash still matches and the manifest says `"synthetic": true`. Hand edits to those files are then lost. synthbiz first deletes every file it knows by name: each table as `.csv` and `.parquet`, `labels.csv`, `schema.json`, `data_dictionary.md`, `README.txt` and `manifest.json`. This includes `.parquet` files that this run does not write again. Files with other names are left alone.
 - In every other case a `source/` folder that is not empty stops the generate step. This includes a folder with no `manifest.json`, for example after a generate step that stopped while writing. Move it away or pick another work folder.
 - The script stops before any step when one of the names above is a link, or when it finds a link anywhere inside `source/`, `pipeline.duckdb.tmp`, `target/`, `logs/` or `site/`.
 - The script stops before any step when the resolved work path, parent folders included, holds `*`, `?`, `[`, `]`, `#` or a backslash, because DuckDB can read such a path as a pattern or as another path. This also covers the default temporary folder. The raw loader applies the same rule to its two paths.

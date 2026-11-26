@@ -315,8 +315,11 @@ def test_a_later_run_replaces_edited_source_files(tmp_path: Path) -> None:
     vendors.write_text("edited", encoding="utf-8")
     note = tmp_path / "source" / "notes.txt"
     note.write_text("mine", encoding="utf-8")
+    parquet = tmp_path / "source" / "vendors.parquet"
+    parquet.write_text("mine", encoding="utf-8")
     pipeline.generate(config(tmp_path))
     assert vendors.read_bytes() == first
+    assert not parquet.exists()
     assert note.read_text(encoding="utf-8") == "mine"
 
 

@@ -19,8 +19,8 @@ Use option 3.
 - `--months` takes 2 to 60. At one month with seed 1, the small and medium sizes have a table with no rows, and dbt source freshness fails on it. `build_site.py` runs no freshness check and keeps 1 to 60.
 - `build` uses `--full-refresh`, so a second run in one work folder does not keep rows of the earlier data in the incremental table.
 - The runner stops before any step when one of its output names in the work folder is a link, when an output folder holds a link, or when the resolved work path holds `*`, `?`, `[`, `]`, `#` or a backslash.
-- The runner removes no folder. A later run replaces the files an earlier run wrote. synthbiz replaces its files in `source/` only when the marker `source.owner` holds the hash of the current `source/manifest.json` and that manifest says it is synthetic. The marker is written after a generate step succeeds.
-- synthbiz runs with `python -P`, so a folder named `synthbiz` in the current folder is not imported.
+- The runner removes no folder. On any run, a file with a name that a step writes is replaced. synthbiz replaces its files in `source/` only when the marker `source.owner` holds the hash of the current `source/manifest.json` and that manifest says it is synthetic. It then deletes every file it knows by name, `.parquet` files included. The marker is written after a generate step succeeds.
+- synthbiz runs with `python -P`, so the current folder is not added to the import path. Folders listed in `PYTHONPATH` still apply, and an empty entry there means the current folder.
 - Make targets: `data`, `build` (runs `data` first), `docs` (runs `build` first), `all` (one run of every step), `test` (pytest) and `bench` (writes the benchmark to the work folder, so the committed file stays as it is).
 
 ## Consequences

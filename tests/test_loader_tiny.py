@@ -600,6 +600,17 @@ def test_special_characters_in_a_path_fail(
     assert not db.exists()
 
 
+def test_a_relative_path_under_a_special_folder_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    odd = tmp_path / "a[b"
+    tiny.write_tiny(odd / "src")
+    monkeypatch.chdir(odd)
+    with pytest.raises(LoaderError, match="^path must not contain "):
+        load_raw(Path("src"), Path("out.duckdb"))
+    assert not (odd / "out.duckdb").exists()
+
+
 @pytest.mark.parametrize("folder", ["account_id=zz", "memo=zz"])
 def test_a_folder_name_with_an_equals_sign_adds_no_data(
     folder: str, tmp_path: Path
