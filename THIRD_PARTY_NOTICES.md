@@ -6,7 +6,7 @@ The optional dbt extra installs dbt-core, dbt-duckdb and dbt-metricflow. Dev too
 
 - dbt-core 1.12.7: Apache-2.0
 - dbt-duckdb 1.11.1: Apache-2 (as the installed metadata says)
-- dbt-adapters (installed with dbt-core): Apache Software License (the license classifier in its installed metadata)
+- dbt-adapters (installed with dbt-core): Apache-2.0 (no license field in its metadata; the LICENSE file in its dist-info is Apache License 2.0)
 - dbt-metricflow 0.16.0: Apache-2.0
 - metricflow 0.214.0 (installed with dbt-core and dbt-metricflow): Apache-2.0
 - duckdb 2.0.1: MIT (runtime dependency)
@@ -41,4 +41,4 @@ A generated dbt docs site embeds the source of macros from dbt-adapters (shown a
 
 Check where the macros come from: `python -c "import importlib.metadata as m; print([str(f) for f in m.files('dbt-adapters') if 'global_project' in str(f)][:3])"` prints paths under `dbt/include/global_project`.
 
-The same file is built on the docs page that ships with dbt-core (`dbt/task/docs/index.html`). That page holds bundled third-party JavaScript, for example jQuery UI, with a notice in the file that names the MIT license. The bundled code keeps its own licenses, which are not listed one by one here, and is not covered by the license of this repo. Check after a build: `grep -c "Copyright jQuery Foundation" site/dbt-docs/index.html` prints a number above zero.
+The same file is built on the docs page that ships with dbt-core (`dbt/task/docs/index.html`). That page holds bundled third-party JavaScript, for example jQuery UI. The bundled code keeps its own licenses, which are not listed one by one here, and is not covered by the license of this repo. Check after a build: `grep -c "Copyright jQuery Foundation" site/dbt-docs/index.html` prints a number above zero.

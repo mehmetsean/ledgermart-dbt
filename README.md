@@ -29,7 +29,7 @@ To run the whole pipeline: `make setup` (it also runs `dbt deps`), then `make al
 Checks:
 
 - Full local check (lint, types, tests): `. .venv/bin/activate && scripts/check_all.sh`.
-- It can take up to about an hour. One run on 2026-11-25 on a loaded Apple M4 took about 62 minutes (observed once, not reproduced by a script).
+- It takes a long time on a laptop, and no script measures the time.
 - A subset of the tests: `pytest --no-cov tests/test_version.py tests/test_license.py tests/test_readme_numbers.py tests/test_loader_tiny.py`.
 - Optional: set `LEDGERMART_LICENSE_TEMPLATE` to the path of the license template file to run the template comparison test.
 - Optional: set `BROWSER_CHECK_DIR` to run the browser check of the site (desktop and 375 px, no overflow, no console errors, no outside requests, on the three pages written here). CI does not run it.
@@ -41,7 +41,7 @@ Browser check setup. It needs node, npm and a network connection. With `.venv` a
 2. `build/browser-check/node_modules/.bin/playwright install chromium` downloads the browser into the Playwright cache of your user.
 3. `BROWSER_CHECK_DIR="$PWD/build/browser-check" pytest --no-cov tests/test_site.py`
 
-The value must be an absolute path. These steps were tried on macOS with Node 26 on 2026-11-25, and not on other systems.
+The value must be an absolute path. The steps were run once by hand on macOS. Other systems are not tested.
 
 To run the models by hand, first do steps 1 to 3 above, then activate the environment in your shell with `. .venv/bin/activate` and run these from the repo folder:
 

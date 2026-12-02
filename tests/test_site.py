@@ -275,7 +275,7 @@ def test_dbt_docs_file_embeds_package_macros(site: Path) -> None:
         assert owner in notices
     classifiers = metadata.metadata("dbt-adapters").get_all("Classifier") or []
     assert "License :: OSI Approved :: Apache Software License" in classifiers
-    assert "- dbt-adapters (installed with dbt-core): Apache Software" in notices
+    assert "- dbt-adapters (installed with dbt-core): Apache-2.0" in notices
 
 
 def test_pages_carry_notice_and_disclaimer(site: Path) -> None:
