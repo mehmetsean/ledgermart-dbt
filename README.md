@@ -41,7 +41,7 @@ Browser check setup. It needs node, npm and a network connection. With `.venv` a
 2. `build/browser-check/node_modules/.bin/playwright install chromium` downloads the browser into the Playwright cache of your user.
 3. `BROWSER_CHECK_DIR="$PWD/build/browser-check" pytest --no-cov tests/test_site.py`
 
-The value must be an absolute path. The steps were run once by hand on macOS and no script reproduces that run. Other systems are not tested.
+The value must be an absolute path. The steps were run once by hand on macOS. No script in the repo repeats that run: `git grep -n "playwright install" -- scripts Makefile .github` prints nothing. Other systems are not tested.
 
 To run the models by hand, first do steps 1 to 3 above, then activate the environment in your shell with `. .venv/bin/activate` and run these from the repo folder:
 
