@@ -33,7 +33,7 @@ Checks:
 - A subset of the tests: `pytest --no-cov tests/test_version.py tests/test_license.py tests/test_readme_numbers.py tests/test_loader_tiny.py`.
 - Optional: set `LEDGERMART_LICENSE_TEMPLATE` to the path of the license template file to run the template comparison test.
 - Optional: set `BROWSER_CHECK_DIR` to run the browser check of the site (desktop and 375 px, no overflow, no console errors, no outside requests, on the three pages written here). CI does not run it.
-- A test whose variable is not set is skipped. `pytest -rs` lists each skip with its reason.
+- A test whose variable is not set is skipped. `pytest -rs --no-cov` lists each skip with its reason.
 
 Browser check setup. It needs node, npm and a network connection. With `.venv` activated, run these from the repo folder:
 
