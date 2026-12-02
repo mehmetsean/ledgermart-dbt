@@ -6,7 +6,7 @@ The optional dbt extra installs dbt-core, dbt-duckdb and dbt-metricflow. Dev too
 
 - dbt-core 1.12.7: Apache-2.0
 - dbt-duckdb 1.11.1: Apache-2 (as the installed metadata says)
-- dbt-adapters (installed with dbt-core): Apache-2.0 (no license field in its metadata; the LICENSE file in its dist-info is Apache License 2.0)
+- dbt-adapters (installed with dbt-core): Apache-2.0 (the installed metadata has the classifier "License :: OSI Approved :: Apache Software License", and dist-info/licenses/LICENSE is the Apache License, Version 2.0)
 - dbt-metricflow 0.16.0: Apache-2.0
 - metricflow 0.214.0 (installed with dbt-core and dbt-metricflow): Apache-2.0
 - duckdb 2.0.1: MIT (runtime dependency)
@@ -19,6 +19,8 @@ The optional dbt extra installs dbt-core, dbt-duckdb and dbt-metricflow. Dev too
 - pre-commit: MIT
 - types-PyYAML 6.0.12.20261122: Apache-2.0
 - PyYAML (installed with dbt-core, read by the profile test): MIT
+
+Check the dbt-adapters license: `python -c "import importlib.metadata as m; print(m.metadata('dbt-adapters').get_all('Classifier'))"` prints the Apache classifier. The file `dist-info/licenses/LICENSE` in the same install starts with "Apache License" and "Version 2.0".
 
 hatchling 1.33.0 is the build backend and is not installed in the check environment. Its license is MIT. Check: `gh api repos/pypa/hatch/license --jq .license.spdx_id` prints MIT.
 
