@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import threading
 from html.parser import HTMLParser
+from importlib import metadata
 from pathlib import Path
 from types import ModuleType
 
@@ -262,6 +263,19 @@ def test_dbt_docs_file_embeds_package_macros(site: Path) -> None:
     assert "macro.dbt_utils." in text
     notices = (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
     assert "site/dbt-docs/index.html" in notices
+    assert "Copyright jQuery Foundation" in text
+    assert "jQuery" in notices
+    for owner, folder in (
+        ("dbt-adapters", "dbt/include/global_project/"),
+        ("dbt-duckdb", "dbt/include/duckdb/"),
+        ("dbt-core", "dbt/task/docs/index.html"),
+    ):
+        files = metadata.files(owner)
+        assert files and any(str(f).startswith(folder) for f in files), owner
+        assert owner in notices
+    classifiers = metadata.metadata("dbt-adapters").get_all("Classifier") or []
+    assert "License :: OSI Approved :: Apache Software License" in classifiers
+    assert "- dbt-adapters (installed with dbt-core): Apache-2.0" in notices
 
 
 def test_pages_carry_notice_and_disclaimer(site: Path) -> None:

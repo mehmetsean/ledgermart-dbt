@@ -70,6 +70,17 @@ def test_invariants_hold_for_random_seeds_and_month_counts(
 ) -> None:
     folder = tmp_path_factory.mktemp(f"world{seed}x{months}")
     db, results = make_world(folder, seed, months)
+    check_invariants(db, results, months)
+
+
+def test_invariants_hold_across_a_year_end(tmp_path: Path) -> None:
+    db, results = make_world(tmp_path, 1, 14)
+    periods = check_invariants(db, results, 14)
+    assert len(periods) == 14
+    assert periods[11:] == ["2025-12", "2026-01", "2026-02"]
+
+
+def check_invariants(db: Path, results: dict[str, str], months: int) -> list[str]:
     assert results["exit"] == "0", results["out"]
     assert failed(results) == []
     assert all(results[name] == "pass" for name in SINGULAR)
@@ -77,10 +88,11 @@ def test_invariants_hold_for_random_seeds_and_month_counts(
     trial = rows(
         db,
         "select period, sum(debit_cents), sum(credit_cents) "
-        "from fct_trial_balance_monthly group by period",
+        "from fct_trial_balance_monthly group by period order by period",
     )
     assert len(trial) >= months
     assert all(debit == credit for _, debit, credit in trial)
+    periods = [str(period) for period, _, _ in trial]
 
     sheet = rows(
         db,
@@ -108,6 +120,7 @@ def test_invariants_hold_for_random_seeds_and_month_counts(
 
     assert open_items_match_ledger(db, "ar", "AR_CONTROL") >= months
     assert open_items_match_ledger(db, "ap", "AP_CONTROL") >= months
+    return periods
 
 
 def test_open_item_check_fails_when_an_open_item_is_deleted(
