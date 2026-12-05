@@ -265,10 +265,38 @@ BIG = [
     "quarter",
     "double",
     "triple",
+    "halves",
+    "halved",
+    "doubled",
+    "tripled",
+    "quadruple",
+    "quadrupled",
+    "thrice",
+    "zeroes",
+    "fourth",
+    "fifth",
+    "sixth",
+    "seventh",
+    "eighth",
+    "ninth",
+    "tenth",
+    "eleventh",
+    "twelfth",
+    "thirteenth",
+    "twentieth",
+    "hundredth",
+    "thousandth",
+    "twofold",
+    "threefold",
+    "tenfold",
+    "hundredfold",
+    "once",
     "half",
     "percent",
 ]
-NUMBER = re.compile(r"\d[\d,.]*\d|\d|\b(?:" + "|".join([*WORDS, *BIG]) + r")s?\b", re.I)
+NUMBER = re.compile(
+    r"\d[\d,.]*\d|\d|\b(?:" + "|".join([*WORDS, *BIG]) + r")(?:s|es|fold)?\b", re.I
+)
 
 
 def opening(text: str = README) -> str:
@@ -336,5 +364,10 @@ def test_number_words_outside_the_sources_are_caught() -> None:
         "hundreds of runs",
         "dozens of checks",
         "twice as fast",
+        "it halved",
+        "doubled rows",
+        "the fifth month",
+        "a tenfold gap",
+        "a hundredfold gap",
     ):
         assert numbers_in(part + extra) != opening_numbers()
