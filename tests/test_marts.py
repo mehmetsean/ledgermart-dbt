@@ -406,3 +406,82 @@ def test_marts_do_not_read_raw_directly(name: str) -> None:
     text = (ROOT / "models" / "marts" / f"{name}.sql").read_text("utf-8")
     assert "source(" not in text
     assert "raw." not in text
+
+
+AR_CUSTOMER_TEST = (
+    "relationships_fct_ar_open_item_customer_id__customer_id__ref_dim_customer_"
+)
+
+
+def columns_of(db: Path, table: str) -> set[str]:
+    sql = (
+        "SELECT column_name FROM information_schema.columns "
+        f"WHERE table_schema = 'main' AND table_name = '{table}'"
+    )
+    return {name for (name,) in rows(db, sql)}
+
+
+def test_customer_versions_differ_only_by_the_renamed_terms_column(
+    built: dict[str, Path],
+) -> None:
+    manifest = read_manifest(built["work"])
+    old = set(model_node(manifest, "dim_customer_v1")["columns"])
+    new = set(model_node(manifest, "dim_customer_v2")["columns"])
+    assert old - new == {"terms_days"}
+    assert new - old == {"payment_terms_days"}
+    assert columns_of(built["db"], "dim_customer_v1") == old
+    assert columns_of(built["db"], "dim_customer") == new
+    joined = rows(
+        built["db"],
+        "SELECT count(*), count(*) FILTER (WHERE v1.terms_days IS DISTINCT FROM "
+        "v2.payment_terms_days) FROM dim_customer_v1 AS v1 "
+        "FULL JOIN dim_customer AS v2 ON v1.customer_id = v2.customer_id",
+    )
+    total = rows(built["db"], "SELECT count(*) FROM stg_customers")
+    assert joined == [(total[0][0], 0)]
+
+
+def test_each_customer_version_builds_its_own_relation(
+    built: dict[str, Path],
+) -> None:
+    manifest = read_manifest(built["work"])
+    old = model_node(manifest, "dim_customer_v1")
+    new = model_node(manifest, "dim_customer_v2")
+    assert (old["version"], old["latest_version"]) == (1, 2)
+    assert (new["version"], new["latest_version"]) == (2, 2)
+    assert old["relation_name"].endswith('"main"."dim_customer_v1"')
+    assert new["relation_name"].endswith('"main"."dim_customer"')
+    assert old["deprecation_date"].startswith("2027-06-30")
+    assert new["deprecation_date"] is None
+    tables = rows(
+        built["db"],
+        "SELECT table_name FROM information_schema.tables "
+        "WHERE table_name LIKE 'dim_customer%' ORDER BY table_name",
+    )
+    assert tables == [("dim_customer",), ("dim_customer_v1",)]
+
+
+def test_a_ref_without_a_version_resolves_to_the_latest(
+    built: dict[str, Path], tmp_path: Path
+) -> None:
+    manifest = read_manifest(built["work"])
+    prefix = "test.ledgermart." + AR_CUSTOMER_TEST
+    test = next(
+        node for key, node in manifest["nodes"].items() if key.startswith(prefix)
+    )
+    assert test["depends_on"]["nodes"] == [
+        "model.ledgermart.dim_customer.v2",
+        "model.ledgermart.fct_ar_open_item",
+    ]
+    for ref, relation in (
+        ("ref('dim_customer')", '"main"."dim_customer"'),
+        ("ref('dim_customer', v=2)", '"main"."dim_customer"'),
+        ("ref('dim_customer', v=1)", '"main"."dim_customer_v1"'),
+    ):
+        sql = "select * from {{ " + ref + " }}"
+        out = run_dbt(["compile", "--inline", sql], built["db"], tmp_path)
+        assert out["exit"] == "0", out["out"]
+        lines = out["out"].splitlines()
+        compiled = lines[lines.index("Compiled inline node is:") + 1]
+        assert compiled.startswith("select * from ")
+        assert compiled.endswith(relation)
