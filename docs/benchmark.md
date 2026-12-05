@@ -17,7 +17,7 @@ Seed 1, median of 3 runs. Reports: trial balance, income statement, balance shee
 4. `python scripts/benchmark.py --machine 'Apple M4, 16 GB'`
 
 Options: `--cases 1:small 12:large` picks months and synthbiz size, `--runs 5`
-sets the number of runs, `--machine text` adds text to the machine line and
+sets the number of runs (1 to 100), `--machine text` adds text to the machine line and
 `--out path` sets the file. Set `TMPDIR` to put the temporary data on another
 disk. The default cases are 1:small, 12:small, 12:large and 36:large (seed 1).
 

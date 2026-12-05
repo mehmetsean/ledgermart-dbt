@@ -100,6 +100,47 @@ def test_report_counts_match_the_fact(built: dict[str, Path], kind: str) -> None
     assert whole(got[0][1]) > 0
 
 
+@pytest.mark.parametrize("kind", SIDES)
+def test_null_due_date_warns_and_reaches_the_no_due_date_bucket(
+    built: dict[str, Path], fresh: Path, tmp_path: Path, kind: str
+) -> None:
+    first = rows(
+        built["db"],
+        f"SELECT invoice_id, count(*) FROM fct_{kind}_open_item "
+        f"GROUP BY invoice_id ORDER BY invoice_id LIMIT 1",
+    )
+    invoice, months = first[0]
+    con = duckdb.connect(str(fresh))
+    con.execute(
+        f"UPDATE raw.{kind}_invoices SET due_date = NULL WHERE invoice_id = ?",
+        [invoice],
+    )
+    con.close()
+    results = run_dbt("build", fresh, tmp_path)
+    assert results["exit"] == "0"
+    assert failed(results) == []
+    test = f"not_null_stg_{kind}_invoices_due_date"
+    assert results[test] == "warn"
+    summary = rows(
+        fresh, "SELECT test_count FROM dq_test_summary WHERE result = 'warn'"
+    )
+    assert whole(summary[0][0]) == 1
+    stored = rows(fresh, f"SELECT count(*) FROM dq_failures.{test}")
+    assert whole(stored[0][0]) == 1
+    got = rows(
+        fresh,
+        f"SELECT invoice_id, aging_bucket, days_past_due "
+        f"FROM fct_{kind}_open_item WHERE due_date IS NULL",
+    )
+    assert got == [(invoice, "NO_DUE_DATE", None)] * whole(months)
+    report = rows(
+        fresh,
+        f"SELECT sum(invoice_count) FROM rpt_{kind}_aging "
+        f"WHERE aging_bucket = 'NO_DUE_DATE'",
+    )
+    assert whole(report[0][0]) == whole(months)
+
+
 @pytest.mark.parametrize(("kind", "table", "column"), SETTLEMENTS)
 def test_planted_missing_settlement_fails_only_the_control_tie(
     fresh: Path, tmp_path: Path, kind: str, table: str, column: str
