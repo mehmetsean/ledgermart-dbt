@@ -239,64 +239,17 @@ def test_browser_check_setup_is_pinned_and_listed() -> None:
         assert f"- {name} {pins[0]}: Apache-2.0" in notices
 
 
-BIG = [
-    "fourteen",
-    "fifteen",
-    "sixteen",
-    "seventeen",
-    "eighteen",
-    "nineteen",
-    "twenty",
-    "thirty",
-    "forty",
-    "fifty",
-    "sixty",
-    "seventy",
-    "eighty",
-    "ninety",
-    "hundred",
-    "thousand",
-    "million",
-    "billion",
-    "dozen",
-    "zero",
-    "twice",
-    "third",
-    "quarter",
-    "double",
-    "triple",
-    "halves",
-    "halved",
-    "doubled",
-    "tripled",
-    "quadruple",
-    "quadrupled",
-    "thrice",
-    "zeroes",
-    "fourth",
-    "fifth",
-    "sixth",
-    "seventh",
-    "eighth",
-    "ninth",
-    "tenth",
-    "eleventh",
-    "twelfth",
-    "thirteenth",
-    "twentieth",
-    "hundredth",
-    "thousandth",
-    "twofold",
-    "threefold",
-    "tenfold",
-    "hundredfold",
-    "once",
-    "half",
-    "percent",
+ENDS = r"(?:s|es|th|ths|fold)?"
+STEMS = [
+    "(?:" + "|".join(WORDS) + ")" + ENDS,
+    r"(?:first|third|fifth|eighth|ninth|twelfth)s?|second",
+    r"(?:thir|four|fif|six|seven|eigh|nine)teen\w*",
+    r"(?:twen|thir|for|fif|six|seven|eigh|nine)t(?:y|ie)" + ENDS,
+    r"(?:hundred|thousand|million|billion|trillion|dozen|zero|percent)\w*",
+    r"(?:doubl|tripl|quadrupl|quintupl|hal[fv]|quarter)\w*",
+    r"twice|thrice|once|single|pairs?|couple|dual",
 ]
-NUMBER = re.compile(
-    r"\d[\d,.]*\d|\d|\b(?:" + "|".join([*WORDS, *BIG]) + r")(?:s|es|fold)?\b", re.I
-)
+NUMBER = re.compile(r"\d[\d,.]*\d|\d|\b(?:" + "|".join(STEMS) + r")\b", re.I)
 
 
 def opening(text: str = README) -> str:
@@ -369,5 +322,42 @@ def test_number_words_outside_the_sources_are_caught() -> None:
         "the fifth month",
         "a tenfold gap",
         "a hundredfold gap",
+        "doubling rows",
+        "halving the time",
+        "tripling it",
+        "quadrupling it",
+        "the fourteenth test",
+        "the fiftieth run",
+        "a millionth",
+        "the twentieth month",
+        "eighteen rows",
+        "in the forties",
+        "the second month",
+        "a single test",
+        "a quarterly close",
+        "ninety percentages",
     ):
         assert numbers_in(part + extra) != opening_numbers()
+
+
+@pytest.mark.parametrize(
+    "word",
+    "ones tens twelves fourth sixth tenth thirteenth eleventh third fifth eighth "
+    "ninth twelfth first second fourteen fourteenth nineteenths eighteen twenty "
+    "twenties twentieth fiftieth fortieth ninetyfold hundreds hundredth "
+    "thousandths millionth billions dozens zeroes percentage double doubled "
+    "doubling doubles triple tripling quadrupling quintupled half halves halved "
+    "halving halfway quarter quarterly twofold threefold tenfold once twice "
+    "thrice single pair pairs couple dual".split(),
+)
+def test_number_word_forms_match(word: str) -> None:
+    assert numbers_in(word) == [word]
+
+
+@pytest.mark.parametrize(
+    "word",
+    "seconds month both often tend tenant fortify forte singular manifold "
+    "scaffold unfold halt hall onerous someone none gone".split(),
+)
+def test_ordinary_words_do_not_match(word: str) -> None:
+    assert numbers_in(word) == []
