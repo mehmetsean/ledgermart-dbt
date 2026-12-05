@@ -249,8 +249,8 @@ def test_party_and_account_dimensions_match_staging(built: dict[str, Path]) -> N
     ):
         got = rows(built["db"], f"SELECT count(*) FROM {dim}")
         want = rows(built["db"], f"SELECT count(*) FROM {stg}")
+        assert want[0][0] > 0
         assert got == want
-        assert got[0][0] > 0
 
 
 def test_account_sections_follow_account_type(built: dict[str, Path]) -> None:
@@ -314,38 +314,41 @@ BREAKS = [
         "INSERT INTO raw.chart_of_accounts SELECT * FROM raw.chart_of_accounts "
         "WHERE account_id = (SELECT min(account_id) FROM raw.chart_of_accounts)",
         "dim_account",
-        "unique_dim_account_account_id",
+        ("unique_dim_account_account_id",),
     ),
     (
         "INSERT INTO raw.customers SELECT * FROM raw.customers "
         "WHERE customer_id = (SELECT min(customer_id) FROM raw.customers)",
         "dim_customer",
-        "unique_dim_customer_v2_customer_id",
+        (
+            "unique_dim_customer_v1_customer_id",
+            "unique_dim_customer_v2_customer_id",
+        ),
     ),
     (
         "UPDATE raw.vendors SET vendor_name = NULL WHERE vendor_id = "
         "(SELECT min(vendor_id) FROM raw.vendors)",
         "dim_vendor",
-        "not_null_dim_vendor_vendor_name",
+        ("not_null_dim_vendor_vendor_name",),
     ),
     (
         "UPDATE raw.chart_of_accounts SET account_type = 'BOGUS' "
         "WHERE account_id = (SELECT min(account_id) FROM raw.chart_of_accounts)",
         "dim_account",
-        "accepted_values_dim_account_account_type",
+        ("accepted_values_dim_account_account_type",),
     ),
     (
         "UPDATE raw.journal_lines SET account_id = '9999' WHERE line_id = "
         "(SELECT min(line_id) FROM raw.journal_lines)",
         "int_journal_lines_enriched",
-        "relationships_int_journal_lines_enriched_account_id",
+        ("relationships_int_journal_lines_enriched_account_id",),
     ),
 ]
 
 
 @pytest.mark.parametrize(("sql", "model", "expected"), BREAKS)
 def test_planted_break_fails_the_matching_mart_test(
-    fresh: Path, tmp_path: Path, sql: str, model: str, expected: str
+    fresh: Path, tmp_path: Path, sql: str, model: str, expected: tuple[str, ...]
 ) -> None:
     con = duckdb.connect(str(fresh))
     con.execute(sql)
@@ -355,7 +358,8 @@ def test_planted_break_fails_the_matching_mart_test(
     assert results["exit"] != "0"
     bad = failed(results)
     assert bad
-    assert any(name.startswith(expected) for name in bad), bad
+    for name in expected:
+        assert any(item.startswith(name) for item in bad), (name, bad)
 
 
 def test_posting_date_outside_the_spine_fails_the_date_relationship(
@@ -438,6 +442,7 @@ def test_customer_versions_differ_only_by_the_renamed_terms_column(
         "FULL JOIN dim_customer AS v2 ON v1.customer_id = v2.customer_id",
     )
     total = rows(built["db"], "SELECT count(*) FROM stg_customers")
+    assert total[0][0] > 0
     assert joined == [(total[0][0], 0)]
 
 
@@ -453,6 +458,8 @@ def test_each_customer_version_builds_its_own_relation(
     assert new["relation_name"].endswith('"main"."dim_customer"')
     assert old["deprecation_date"].startswith("2027-06-30")
     assert new["deprecation_date"] is None
+    results = json.loads((built["work"] / "results.json").read_text("utf-8"))
+    assert "has passed its deprecation date" not in " ".join(results["out"].split())
     tables = rows(
         built["db"],
         "SELECT table_name FROM information_schema.tables "
@@ -485,3 +492,18 @@ def test_a_ref_without_a_version_resolves_to_the_latest(
         compiled = lines[lines.index("Compiled inline node is:") + 1]
         assert compiled.startswith("select * from ")
         assert compiled.endswith(relation)
+
+
+def test_a_past_deprecation_date_only_warns(fresh: Path, tmp_path: Path) -> None:
+    project = copy_project(tmp_path / "project")
+    yml = project / "models" / "marts" / "_marts.yml"
+    text = yml.read_text(encoding="utf-8")
+    assert text.count("deprecation_date: 2027-06-30") == 1
+    text = text.replace("deprecation_date: 2027-06-30", "deprecation_date: 2020-01-31")
+    yml.write_text(text, encoding="utf-8")
+    results = run_dbt("run --select +dim_customer", fresh, tmp_path, project)
+    assert results["exit"] == "0", results["out"]
+    assert results["dim_customer_v1"] == "success"
+    assert results["dim_customer_v2"] == "success"
+    out = " ".join(results["out"].split())
+    assert "Model dim_customer.v1 has passed its deprecation date" in out

@@ -189,8 +189,8 @@ def test_fact_matches_the_journal_and_balances(built: dict[str, Path]) -> None:
         db,
         "SELECT count(*), sum(debit_cents), sum(credit_cents) FROM raw.journal_lines",
     )
-    assert got == raw
     assert got[0][0] > 0
+    assert got == raw
     assert got[0][1] == got[0][2]
     wrong = query(
         db,

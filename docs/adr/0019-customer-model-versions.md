@@ -28,6 +28,6 @@ Each version is one select over the C customer rows, so a build reads the custom
 
 ## Consequences
 - Both versions are tables, so the customer rows are stored twice until v1 is removed.
-- The deprecation date is only a date in the YAML. Nothing in the project removes v1 on that date. Removing v1 means deleting `dim_customer_v1.sql` and its version entry, and the v1 lines in tests/test_marts.py.
+- The deprecation date is only a date in the YAML. Nothing in the project removes v1 on that date. After that date dbt only warns at parse time that v1 has passed its deprecation date, and it would also warn on any model that refs v1 (none does). The project does not run dbt with warn-error, so the build does not break. Check: `test_a_past_deprecation_date_only_warns` in tests/test_marts.py moves the date into the past on a copy of the project and runs both versions. Removing v1 means deleting `dim_customer_v1.sql` and its version entry, and the v1 lines in tests/test_marts.py.
 - The table name `dim_customer` now has the v2 columns. A reader who queries the table directly, without dbt, sees the rename at once and has to switch to `dim_customer_v1` until the move is done.
 - Only `dim_customer` is versioned. The other dimensions and facts keep one version.

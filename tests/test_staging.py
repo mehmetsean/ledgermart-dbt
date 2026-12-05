@@ -129,8 +129,8 @@ def test_roles_are_codes_or_null(built: dict[str, Path]) -> None:
     con.close()
     codes = {"CASH", "AP_CONTROL", "AR_CONTROL"}
     assert {role for (role,) in roles} == codes | {None}
-    assert raw == nulls
     assert nulls is not None and nulls[0] > 0
+    assert raw == nulls
 
 
 AP_FACT_VENDOR = "relationships_fct_ap_open_item_vendor_id__vendor_id__ref_dim_vendor_"

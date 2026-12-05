@@ -38,6 +38,20 @@ def versioned_name(unique_id: str) -> str:
     return parts[2]
 
 
+def add_once(found: dict[str, Any], key: str, value: Any) -> None:
+    if key in found:
+        raise ValueError(f"two nodes map to the name {key}")
+    found[key] = value
+
+
+def models_by_name(manifest: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    found: dict[str, dict[str, Any]] = {}
+    for node in manifest["nodes"].values():
+        if node["resource_type"] == "model":
+            add_once(found, versioned_name(node["unique_id"]), node)
+    return found
+
+
 def run_dbt(
     command: str | list[str], db: Path, work: Path, project: Path = ROOT
 ) -> dict[str, str]:
@@ -62,7 +76,7 @@ def run_dbt(
                 key = "unit:" + parts[3]
             else:
                 key = versioned_name(item["unique_id"])
-            results[key] = item["status"]
+            add_once(results, key, item["status"])
     return results
 
 
@@ -80,20 +94,14 @@ def read_manifest(work: Path) -> dict[str, Any]:
 def model_names(manifest: dict[str, Any], folder: str) -> list[str]:
     prefix = f"models/{folder}/"
     return sorted(
-        versioned_name(node["unique_id"])
-        for node in manifest["nodes"].values()
-        if node["resource_type"] == "model"
-        and node["original_file_path"].startswith(prefix)
+        name
+        for name, node in models_by_name(manifest).items()
+        if node["original_file_path"].startswith(prefix)
     )
 
 
 def model_node(manifest: dict[str, Any], name: str) -> dict[str, Any]:
-    for node in manifest["nodes"].values():
-        if node["resource_type"] == "model":
-            if versioned_name(node["unique_id"]) == name:
-                found: dict[str, Any] = node
-                return found
-    raise KeyError(name)
+    return models_by_name(manifest)[name]
 
 
 def data_test_names(manifest: dict[str, Any], folder: str) -> list[str]:
