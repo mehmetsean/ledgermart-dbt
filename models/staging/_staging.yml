@@ -167,9 +167,11 @@ models:
         data_tests:
           - not_null
       - name: due_date
-        description: "Due date."
+        description: "Due date. A null warns and flows on to the NO_DUE_DATE aging bucket."
         data_tests:
-          - not_null
+          - not_null:
+              config:
+                severity: warn
       - name: amount_cents
         description: "Invoice total in cents."
         data_tests:
@@ -317,9 +319,11 @@ models:
         data_tests:
           - not_null
       - name: due_date
-        description: "Due date."
+        description: "Due date. A null warns and flows on to the NO_DUE_DATE aging bucket."
         data_tests:
-          - not_null
+          - not_null:
+              config:
+                severity: warn
       - name: amount_cents
         description: "Invoice total in cents."
         data_tests:
