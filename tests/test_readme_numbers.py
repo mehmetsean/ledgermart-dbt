@@ -222,7 +222,7 @@ def test_not_built_items_sit_under_one_bullet() -> None:
     assert part.count("Not built") == 1
     group = part.split("\n- Not built:\n")[1].split("\n- ")[0]
     items = group.strip("\n").split("\n")
-    assert len(items) == 9
+    assert len(items) == 8
     assert all(item.startswith("  - ") for item in items)
 
 

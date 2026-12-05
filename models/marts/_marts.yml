@@ -114,7 +114,8 @@ models:
                 values: ["ASSETS", "LIABILITIES", "EQUITY", "REVENUE", "EXPENSES"]
 
   - name: dim_customer
-    description: "One row per customer, from staging. Key of the dimension is customer_id. Synthetic data."
+    description: "One row per customer, from staging. Key of the dimension is customer_id. Versioned model (ADR 0019): v2 is the latest and builds the relation dim_customer, v1 builds dim_customer_v1 and keeps the old column name terms_days. Synthetic data."
+    latest_version: 2
     config:
       contract:
         enforced: true
@@ -130,11 +131,25 @@ models:
         data_type: varchar
         data_tests:
           - not_null
-      - name: terms_days
-        description: "Payment terms in days."
+      - name: payment_terms_days
+        description: "Payment terms in days. Named terms_days in v1."
         data_type: bigint
         data_tests:
           - not_null
+    versions:
+      - v: 2
+        config:
+          alias: dim_customer
+      - v: 1
+        deprecation_date: 2027-06-30
+        columns:
+          - include: all
+            exclude: [payment_terms_days]
+          - name: terms_days
+            description: "Payment terms in days. Renamed to payment_terms_days in v2."
+            data_type: bigint
+            data_tests:
+              - not_null
 
   - name: dim_vendor
     description: "One row per vendor, from staging. It shows the current load only. History is in the snapshot snap_vendor (ADR 0012). Key of the dimension is vendor_id. Synthetic data."

@@ -100,8 +100,8 @@ def test_golden_row_counts_equal_counts_of_the_raw_tables(
     }
     for mart, table in pairs.items():
         raw = one(built["db"], f"select count(*) from raw.{table}")[0][0]
-        assert counts[mart] == raw
         assert counts[mart] > 0
+        assert counts[mart] == raw
     assert counts["fct_cash_bridge_monthly"] == 2
 
 

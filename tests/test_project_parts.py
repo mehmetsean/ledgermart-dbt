@@ -147,7 +147,7 @@ def test_no_main_schema_column_holds_fractions(built: dict[str, Path]) -> None:
     tables, found = fraction_columns(built["db"])
     nodes = read_manifest(built["work"])["nodes"].values()
     models = {
-        node["name"]
+        node["alias"]
         for node in nodes
         if node["resource_type"] == "model" and node["schema"] == "main"
     }
