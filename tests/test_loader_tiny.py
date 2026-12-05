@@ -41,13 +41,14 @@ def test_row_counts_and_sums(tmp_path: Path) -> None:
 def test_money_is_integer_cents(tmp_path: Path) -> None:
     source, db = make(tmp_path)
     load_raw(source, db)
-    types = dict(
-        query(
+    types = {
+        name: kind
+        for name, kind in query(
             db,
             "select column_name, data_type from "
             "information_schema.columns where table_name = 'lines'",
         )
-    )
+    }
     assert types["debit_cents"] == "BIGINT"
     assert types["credit_cents"] == "BIGINT"
     assert types["posted"] == "DATE"
@@ -64,13 +65,14 @@ def test_loader_columns(tmp_path: Path) -> None:
     assert rows == [(when, tiny.sha(tiny.ACCOUNTS))]
     rows = query(db, "select distinct _source_sha256 from raw.lines")
     assert rows == [(tiny.sha(tiny.LINES),)]
-    types = dict(
-        query(
+    types = {
+        name: kind
+        for name, kind in query(
             db,
             "select column_name, data_type from "
             "information_schema.columns where table_name = 'lines'",
         )
-    )
+    }
     assert types["_loaded_at"] == "TIMESTAMP"
 
 

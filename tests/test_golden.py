@@ -8,7 +8,7 @@ import pytest
 
 from ledgermart_dbt.golden import MARTS, collect, differences, dump
 
-from .dbt_helpers import ROOT
+from .dbt_helpers import ROOT, whole
 
 SCRIPT = ROOT / "scripts" / "update_golden.py"
 GOLDEN = ROOT / "tests" / "golden" / "seed1_months2_small.json"
@@ -130,7 +130,9 @@ def test_script_regenerates_the_committed_file(tmp_path: Path) -> None:
 
 def test_script_check_fails_on_a_stale_file(tmp_path: Path) -> None:
     data = golden()
-    counts = dict(data["row_counts"])  # type: ignore[call-overload]
+    old = data["row_counts"]
+    assert isinstance(old, dict)
+    counts = dict(old)
     counts["fct_gl_line"] += 1
     data["row_counts"] = counts
     target = tmp_path / "stale.json"
@@ -145,4 +147,4 @@ def test_script_check_fails_on_a_stale_file(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("mart", MARTS)
 def test_every_mart_in_the_list_exists(mart: str, built: dict[str, Path]) -> None:
-    assert one(built["db"], f"select count(*) from {mart}")[0][0] > 0  # type: ignore[operator]
+    assert whole(one(built["db"], f"select count(*) from {mart}")[0][0]) > 0

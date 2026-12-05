@@ -119,6 +119,28 @@ def test_check_installs_packages_before_the_tests(name: str) -> None:
     assert 0 < text.index("dbt deps") < text.index(diff) < text.rindex("pytest")
 
 
+MYPY = "mypy --strict src scripts tests"
+
+
+def mypy_commands(text: str) -> list[str]:
+    found = []
+    for line in text.splitlines():
+        if "mypy" in line:
+            found.append(line.strip().removeprefix("- run:").strip())
+    return found
+
+
+@pytest.mark.parametrize("name", [".github/workflows/ci.yml", "scripts/check_all.sh"])
+def test_check_runs_strict_mypy_on_every_python_file(name: str) -> None:
+    text = (ROOT / name).read_text("utf-8")
+    assert mypy_commands(text) == [MYPY]
+
+
+def test_mypy_check_sees_a_drifted_list() -> None:
+    text = "ruff check .\n      - run: mypy --strict src tests/test_x.py\npytest\n"
+    assert mypy_commands(text) == ["mypy --strict src tests/test_x.py"]
+
+
 def test_no_other_package_test_is_used(built: dict[str, Path]) -> None:
     nodes = read_manifest(built["work"])["nodes"].values()
     used = [

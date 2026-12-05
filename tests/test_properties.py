@@ -50,7 +50,12 @@ def make_world(folder: Path, seed: int, months: int) -> tuple[Path, dict[str, st
 
 def open_items_match_ledger(db: Path, kind: str, role: str) -> int:
     ledger = rows(db, AR_LEDGER.format(role=role))
-    items = dict(rows(db, OPEN_ITEMS.format(mart=f"fct_{kind}_open_item")))
+    items = {
+        month_end: cents
+        for month_end, cents in rows(
+            db, OPEN_ITEMS.format(mart=f"fct_{kind}_open_item")
+        )
+    }
     for month_end, cents in ledger:
         expected = cents if kind == "ar" else -int(str(cents))
         assert items.get(month_end, 0) == expected

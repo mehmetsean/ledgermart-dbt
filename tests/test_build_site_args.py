@@ -1,3 +1,4 @@
+import argparse
 import re
 import tempfile
 from pathlib import Path
@@ -7,8 +8,9 @@ import pytest
 from .test_site import load_script
 
 
-def parse(*args: str) -> object:
-    return load_script().make_parser().parse_args(list(args))
+def parse(*args: str) -> argparse.Namespace:
+    found: argparse.Namespace = load_script().make_parser().parse_args(list(args))
+    return found
 
 
 def fails(capsys: pytest.CaptureFixture[str], *args: str) -> str:
@@ -19,13 +21,13 @@ def fails(capsys: pytest.CaptureFixture[str], *args: str) -> str:
 
 
 def test_months_lower_bound_is_one(capsys: pytest.CaptureFixture[str]) -> None:
-    assert parse("--months", "1").months == 1  # type: ignore[attr-defined]
+    assert parse("--months", "1").months == 1
     err = fails(capsys, "--months", "0")
     assert "months must be from 1 to 60, got 0" in err
 
 
 def test_months_upper_bound_is_sixty(capsys: pytest.CaptureFixture[str]) -> None:
-    assert parse("--months", "60").months == 60  # type: ignore[attr-defined]
+    assert parse("--months", "60").months == 60
     err = fails(capsys, "--months", "61")
     assert "months must be from 1 to 60, got 61" in err
 
@@ -50,7 +52,7 @@ def test_size_outside_the_list_is_refused(
 
 @pytest.mark.parametrize("size", ["small", "medium", "large"])
 def test_size_choices_are_accepted(size: str) -> None:
-    assert parse("--size", size).size == size  # type: ignore[attr-defined]
+    assert parse("--size", size).size == size
 
 
 def test_out_expands_a_leading_tilde(

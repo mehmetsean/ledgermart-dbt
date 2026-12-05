@@ -8,7 +8,7 @@ import pytest
 
 from ledgermart_dbt.loader import load_raw
 
-from .dbt_helpers import ROOT, copy_project, run_dbt
+from .dbt_helpers import ROOT, copy_project, run_dbt, whole
 
 LATEST = "(SELECT max(period) FROM raw.journal_lines)"
 EARLIEST = "(SELECT min(period) FROM raw.journal_lines)"
@@ -49,7 +49,7 @@ def execute(db: Path, *statements: str) -> None:
 
 
 def count(db: Path, table: str) -> int:
-    return int(query(db, f"SELECT count(*) FROM {table}")[0][0])  # type: ignore[call-overload]
+    return whole(query(db, f"SELECT count(*) FROM {table}")[0][0])
 
 
 def dbt_ok(command: str, db: Path, tmp_path: Path, project: Path = ROOT) -> None:
@@ -84,7 +84,7 @@ def compare(
         "withheld": count(db, "withheld"),
         "full": count(db, "fct_gl_line"),
         "incremental": count(db, "incremental_result"),
-        "diff": int(query(db, diff)[0][0]),  # type: ignore[call-overload]
+        "diff": whole(query(db, diff)[0][0]),
     }
 
 
@@ -116,7 +116,7 @@ def test_changed_amount_in_the_window_is_corrected(fresh: Path, tmp_path: Path) 
     )
     dbt_ok("run", fresh, tmp_path)
     new = query(fresh, f"SELECT debit_cents FROM fct_gl_line WHERE line_id = {line}")
-    assert new[0][0] == old[0][0] + 100  # type: ignore[operator]
+    assert whole(new[0][0]) == whole(old[0][0]) + 100
     execute(fresh, "CREATE TABLE incremental_result AS SELECT * FROM fct_gl_line")
     dbt_ok("run --select fct_gl_line --full-refresh", fresh, tmp_path)
     diff = SAME.format(
@@ -189,7 +189,7 @@ def test_fact_matches_the_journal_and_balances(built: dict[str, Path]) -> None:
         db,
         "SELECT count(*), sum(debit_cents), sum(credit_cents) FROM raw.journal_lines",
     )
-    assert got[0][0] > 0
+    assert whole(got[0][0]) > 0
     assert got == raw
     assert got[0][1] == got[0][2]
     wrong = query(
