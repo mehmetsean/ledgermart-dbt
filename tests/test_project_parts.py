@@ -1,10 +1,12 @@
 import json
 import re
 import shutil
+import tomllib
 from pathlib import Path
 
 import duckdb
 import pytest
+import yaml
 
 from ledgermart_dbt.loader import SIDE_ENDS
 
@@ -122,18 +124,60 @@ def test_check_installs_packages_before_the_tests(name: str) -> None:
 MYPY = "mypy --strict src scripts tests"
 
 
-def mypy_commands(text: str) -> list[str]:
-    found = []
-    for line in text.splitlines():
-        if "mypy" in line:
-            found.append(line.strip().removeprefix("- run:").strip())
-    return found
+def mypy_steps(text: str) -> list[dict[str, object]]:
+    jobs = yaml.safe_load(text)["jobs"].values()
+    steps = [step for job in jobs for step in job["steps"]]
+    return [step for step in steps if "mypy" in str(step)]
 
 
-@pytest.mark.parametrize("name", [".github/workflows/ci.yml", "scripts/check_all.sh"])
-def test_check_runs_strict_mypy_on_src_scripts_tests(name: str) -> None:
-    text = (ROOT / name).read_text("utf-8")
-    assert mypy_commands(text) == [MYPY]
+def mypy_lines(text: str) -> list[str]:
+    return [line.strip() for line in text.splitlines() if "mypy" in line]
+
+
+def test_ci_runs_strict_mypy_in_a_plain_step() -> None:
+    text = (ROOT / ".github/workflows/ci.yml").read_text("utf-8")
+    assert mypy_steps(text) == [{"run": MYPY}]
+
+
+def test_check_all_runs_strict_mypy_on_its_own_line() -> None:
+    text = (ROOT / "scripts/check_all.sh").read_text("utf-8")
+    lines = [line.strip() for line in text.splitlines()]
+    assert "set -euo pipefail" in lines
+    assert lines.index("set -euo pipefail") < lines.index(MYPY)
+    assert mypy_lines(text) == [MYPY]
+
+
+def test_pyproject_pins_strict_mypy_files() -> None:
+    data = tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))
+    assert data["tool"]["mypy"]["strict"] is True
+    assert data["tool"]["mypy"]["files"] == ["src", "scripts", "tests"]
+
+
+@pytest.mark.parametrize(
+    "step",
+    [
+        "      - run: mypy --strict src scripts tests\n"
+        "        continue-on-error: true\n",
+        "      - if: false\n        run: mypy --strict src scripts tests\n",
+        "      - run: mypy --strict src scripts\n",
+        "      - run: mypy --strict src scripts tests || true\n",
+    ],
+)
+def test_ci_pin_catches_weakened_step(step: str) -> None:
+    text = "jobs:\n  check:\n    steps:\n" + step
+    assert mypy_steps(text) != [{"run": MYPY}]
+
+
+@pytest.mark.parametrize(
+    "script",
+    [
+        "set -euo pipefail\n# mypy --strict src scripts tests\n",
+        "set -euo pipefail\necho mypy --strict src scripts tests\n",
+        "set -euo pipefail\nmypy --strict src scripts tests || true\n",
+    ],
+)
+def test_check_all_pin_catches_weakened_line(script: str) -> None:
+    assert mypy_lines(script) != [MYPY]
 
 
 def test_no_other_package_test_is_used(built: dict[str, Path]) -> None:
