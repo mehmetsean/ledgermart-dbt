@@ -297,10 +297,17 @@ def test_opening_keeps_the_benchmark_date_note() -> None:
     assert "[docs/benchmark.md](docs/benchmark.md)" in part
 
 
+def neighbour(text: str) -> str:
+    if text.lower() in WORDS:
+        names = {n: w for w, n in WORDS.items()}
+        return names[WORDS[text.lower()] % 13 + 1]
+    return text[:-1] + str((int(text[-1]) + 1) % 10)
+
+
 def test_a_changed_number_in_the_opening_is_caught() -> None:
     part = opening()
     spots = list(NUMBER.finditer(part))
     assert len(spots) == len(opening_numbers())
     for spot in spots:
-        changed = part[: spot.start()] + "7777" + part[spot.end() :]
+        changed = part[: spot.start()] + neighbour(spot.group()) + part[spot.end() :]
         assert numbers_in(changed) != opening_numbers()
