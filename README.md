@@ -1,10 +1,10 @@
 # ledgermart-dbt
 
-**Problem.** Ledger reports can be wrong in ways that need checks across whole tables: an entry that does not balance, a balance sheet that does not tie, or AR and AP that drift from their control accounts.
+**Problem.** Ledger reports can be wrong in ways that only show up across whole tables: an entry that does not balance, a balance sheet that does not tie, or AR and AP that drift from their control accounts.
 
-**What was measured.** Whether each of twelve singular tests catches its planted break (tests/test_mutations.py). Whether the eight metrics equal a plain SQL query in every month (tests/test_semantic_layer.py), and key numbers for seed 1 (tests/golden). The time of a layered dbt build against a naive query per report ([docs/benchmark.md](docs/benchmark.md)).
+**What was measured.** Whether each of twelve singular tests catches its planted break (tests/test_mutations.py). Whether the eight metrics equal a plain SQL query in every month (tests/test_semantic_layer.py). Whether the key numbers for seed 1 match the golden file (tests/golden). How long a layered dbt build takes against a naive query for each report ([docs/benchmark.md](docs/benchmark.md)).
 
-**Result.** On synthetic data, every planted break fails its test and a clean build passes all twelve. The eight metrics match their SQL. For seed 1 and two months, debits equal credits in each month, and January 2025 totals 1,251,667.77 on each side. In the recorded run, a fresh dbt run of a report chain takes 3 to 6 seconds and the naive query 10 to 30 milliseconds, at 78 to 30814 journal lines, so the layers are kept for shared logic, not speed. Those timings were recorded before the dbt_utils package was added and were not rerun.
+**Result.** On synthetic data, every planted break fails its test and a clean build passes all twelve. The eight metrics match their SQL. For seed 1 and two months, debits equal credits in each month, and January 2025 totals 1,251,667.77 on each side. In the recorded run, a fresh dbt run of a report chain took 3 to 6 seconds and the naive query 10 to 30 milliseconds, at 78 to 30814 journal lines, so the layers are kept for shared logic, not speed. Those timings were recorded before the dbt_utils package was added and were not rerun.
 
 A small dbt project that models a ledger as a finance star schema on DuckDB. It turns synthetic bookkeeping tables into a trial balance, an income statement, a balance sheet, AR and AP aging, a monthly cash bridge and a semantic layer with eight metrics. Tests encode accounting rules: every journal entry balances, assets equal liabilities plus equity, the control accounts tie to the open items, and GL cash ties to the bank plus reconciling items. It runs on a laptop with no cloud account.
 
@@ -24,7 +24,7 @@ The home page of a build with the default settings (synthetic data):
 
 ![Home page of the built site with line, entry, test and cash tie counts from synthetic data](docs/screenshots/site-home.png)
 
-After `dbt deps`, `python scripts/build_site.py` builds the site on your machine: it generates synthetic data, loads it, runs `dbt build` and `dbt docs generate`, and writes plain HTML and CSS. It has a walkthrough with numbers read from the built database, the dbt docs and a limits page. There is no hosted copy yet. Two screenshots are in [docs/screenshots](docs/screenshots).
+After `dbt deps`, `python scripts/build_site.py` builds the site on your machine: it generates synthetic data, loads it, runs `dbt build` and `dbt docs generate`, and writes plain HTML and CSS. It has a walkthrough with numbers read from the built database, the dbt docs and a limits page. There is no hosted copy. Two screenshots are in [docs/screenshots](docs/screenshots).
 
 To run the whole pipeline: `make setup` (it also runs `dbt deps`), then `make all`. It generates synthetic data, loads it, runs the snapshot, source freshness and `dbt build`, and writes the docs site to `build/pipeline/site`, with one timing line per step. It stops at the first failed step. See [docs/orchestration.md](docs/orchestration.md).
 
