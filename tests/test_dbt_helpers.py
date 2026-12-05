@@ -1,9 +1,10 @@
 import re
+from decimal import Decimal
 from typing import Any
 
 import pytest
 
-from .dbt_helpers import model_names, model_node, versioned_name
+from .dbt_helpers import model_names, model_node, versioned_name, whole
 
 
 def model(unique_id: str, path: str) -> dict[str, Any]:
@@ -46,3 +47,13 @@ def test_two_models_with_the_same_name_are_refused() -> None:
         model_names(manifest, "marts")
     with pytest.raises(ValueError, match=re.escape(message)):
         model_node(manifest, "dim_customer_v1")
+
+
+def test_whole_keeps_an_int() -> None:
+    assert whole(7) == 7
+
+
+@pytest.mark.parametrize("value", [None, Decimal("7"), 7.0, "7", True])
+def test_whole_refuses_anything_but_an_int(value: object) -> None:
+    with pytest.raises(TypeError):
+        whole(value)

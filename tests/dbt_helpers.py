@@ -86,7 +86,8 @@ def failed(results: dict[str, str]) -> list[str]:
 
 
 def whole(value: object) -> int:
-    assert isinstance(value, int)
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise TypeError(f"expected an int, got {type(value).__name__}")
     return value
 
 

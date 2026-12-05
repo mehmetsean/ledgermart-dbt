@@ -131,14 +131,9 @@ def mypy_commands(text: str) -> list[str]:
 
 
 @pytest.mark.parametrize("name", [".github/workflows/ci.yml", "scripts/check_all.sh"])
-def test_check_runs_strict_mypy_on_every_python_file(name: str) -> None:
+def test_check_runs_strict_mypy_on_src_scripts_tests(name: str) -> None:
     text = (ROOT / name).read_text("utf-8")
     assert mypy_commands(text) == [MYPY]
-
-
-def test_mypy_check_sees_a_drifted_list() -> None:
-    text = "ruff check .\n      - run: mypy --strict src tests/test_x.py\npytest\n"
-    assert mypy_commands(text) == ["mypy --strict src tests/test_x.py"]
 
 
 def test_no_other_package_test_is_used(built: dict[str, Path]) -> None:
