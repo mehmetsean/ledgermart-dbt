@@ -195,6 +195,8 @@ def median_seconds(
     runs: int,
     clock: Callable[[], float] = time.perf_counter,
 ) -> float:
+    if runs < 1:
+        raise ValueError("runs must be at least 1")
     times = []
     for _ in range(runs):
         start = clock()

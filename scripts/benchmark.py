@@ -1,5 +1,6 @@
 import argparse
 import platform
+import re
 import shlex
 import subprocess
 import sys
@@ -16,6 +17,7 @@ from ledgermart_dbt.pipeline import path_arg
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "benchmark.md"
 SEED = 1
+RUNS_MAX = 100
 CASES = ["1:small", "12:small", "12:large", "36:large"]
 FIRST = (
     "Synthetic data from synthbiz. All rights reserved by Mehmet Tuzunkan.\n\n"
@@ -101,13 +103,19 @@ def machine() -> str:
     )
 
 
+def runs_arg(text: str) -> int:
+    if not re.fullmatch(r"[0-9]{1,3}", text) or not 1 <= int(text) <= RUNS_MAX:
+        raise argparse.ArgumentTypeError(f"must be a whole number from 1 to {RUNS_MAX}")
+    return int(text)
+
+
 def make_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Compare layered and naive reports.")
     parser.add_argument("--cases", nargs="+", action="extend", help="months:size")
     parser.add_argument(
         "--machine", default="", help="extra text, for example the chip"
     )
-    parser.add_argument("--runs", type=int, default=3)
+    parser.add_argument("--runs", type=runs_arg, default=3)
     parser.add_argument("--out", type=path_arg, default=OUT)
     return parser
 

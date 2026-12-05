@@ -94,6 +94,14 @@ def test_median_seconds_takes_the_middle_run() -> None:
     assert median_seconds(lambda: None, 3, lambda: next(ticks)) == 5.0
 
 
+@pytest.mark.parametrize("runs", [0, -1])
+def test_median_seconds_rejects_fewer_than_one_run(runs: int) -> None:
+    calls: list[int] = []
+    with pytest.raises(ValueError, match=re.escape("runs must be at least 1")):
+        median_seconds(lambda: calls.append(1), runs)
+    assert calls == []
+
+
 def test_layered_marts_equal_the_naive_queries(built: dict[str, Path]) -> None:
     counts = verify(built["db"])
     assert set(counts) == {r.name for r in REPORTS}
@@ -199,6 +207,26 @@ def test_recorded_command_keeps_the_options() -> None:
     )
     plain = module.commands(module.make_parser().parse_args([]))
     assert "4. `python scripts/benchmark.py`" in plain
+
+
+@pytest.mark.parametrize(
+    "runs", ["0", "-2", "x", "", "101", "1_0", " 2", "+1", "\uff12"]
+)
+def test_runs_outside_1_to_100_is_a_clean_usage_error(
+    runs: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as stop:
+        bench_script().make_parser().parse_args(["--runs", runs])
+    assert stop.value.code == 2
+    err = capsys.readouterr().err
+    assert "--runs: must be a whole number from 1 to 100\n" in err
+    assert "Traceback" not in err
+
+
+@pytest.mark.parametrize(("runs", "value"), [("1", 1), ("100", 100), ("007", 7)])
+def test_runs_from_1_to_100_is_accepted(runs: str, value: int) -> None:
+    args = bench_script().make_parser().parse_args(["--runs", runs])
+    assert args.runs == value
 
 
 def test_out_expands_a_leading_tilde(
