@@ -11,12 +11,19 @@ from .dbt_helpers import (
     data_test_names,
     failed,
     model_names,
+    model_node,
     read_manifest,
     run_dbt,
     unit_test_names,
 )
 
-DIMENSIONS = ["dim_account", "dim_customer", "dim_date", "dim_vendor"]
+DIMENSIONS = [
+    "dim_account",
+    "dim_customer_v1",
+    "dim_customer_v2",
+    "dim_date",
+    "dim_vendor",
+]
 FACTS = [
     "fct_ap_open_item",
     "fct_ar_open_item",
@@ -71,9 +78,12 @@ MART_TESTS = [
     "not_null_dim_account_normal_balance",
     "not_null_dim_account_report_section",
     "not_null_dim_account_statement",
-    "not_null_dim_customer_customer_id",
-    "not_null_dim_customer_customer_name",
-    "not_null_dim_customer_terms_days",
+    "not_null_dim_customer_v1_customer_id",
+    "not_null_dim_customer_v1_customer_name",
+    "not_null_dim_customer_v1_terms_days",
+    "not_null_dim_customer_v2_customer_id",
+    "not_null_dim_customer_v2_customer_name",
+    "not_null_dim_customer_v2_payment_terms_days",
     "not_null_dim_date_date_day",
     "not_null_dim_date_is_month_end",
     "not_null_dim_date_month_end",
@@ -164,7 +174,8 @@ MART_TESTS = [
     "unique_combination_rpt_balance_sheet_monthly_account_id__period",
     "unique_combination_rpt_income_statement_monthly_account_id__period",
     "unique_dim_account_account_id",
-    "unique_dim_customer_customer_id",
+    "unique_dim_customer_v1_customer_id",
+    "unique_dim_customer_v2_customer_id",
     "unique_dim_date_date_day",
     "unique_dim_vendor_vendor_id",
     "unique_fct_cash_bridge_monthly_month_end",
@@ -206,7 +217,7 @@ def test_every_mart_has_an_enforced_contract_and_typed_columns(
 ) -> None:
     manifest = read_manifest(built["work"])
     for name in DIMENSIONS + FACTS:
-        node = manifest["nodes"][f"model.ledgermart.{name}"]
+        node = model_node(manifest, name)
         assert node["config"]["contract"]["enforced"] is True
         want = "incremental" if name == "fct_gl_line" else "table"
         assert node["config"]["materialized"] == want
@@ -220,7 +231,8 @@ def test_dimension_keys_have_unique_and_not_null_tests(built: dict[str, Path]) -
     names = data_test_names(manifest, "marts")
     for table, key in (
         ("dim_account", "account_id"),
-        ("dim_customer", "customer_id"),
+        ("dim_customer_v1", "customer_id"),
+        ("dim_customer_v2", "customer_id"),
         ("dim_date", "date_day"),
         ("dim_vendor", "vendor_id"),
     ):
@@ -232,6 +244,7 @@ def test_party_and_account_dimensions_match_staging(built: dict[str, Path]) -> N
     for dim, stg in (
         ("dim_account", "stg_chart_of_accounts"),
         ("dim_customer", "stg_customers"),
+        ("dim_customer_v1", "stg_customers"),
         ("dim_vendor", "stg_vendors"),
     ):
         got = rows(built["db"], f"SELECT count(*) FROM {dim}")
@@ -307,7 +320,7 @@ BREAKS = [
         "INSERT INTO raw.customers SELECT * FROM raw.customers "
         "WHERE customer_id = (SELECT min(customer_id) FROM raw.customers)",
         "dim_customer",
-        "unique_dim_customer_customer_id",
+        "unique_dim_customer_v2_customer_id",
     ),
     (
         "UPDATE raw.vendors SET vendor_name = NULL WHERE vendor_id = "

@@ -425,7 +425,7 @@ def test_only_the_failure_tables_use_a_custom_schema(built: dict[str, Path]) -> 
     schemas: dict[str, set[str]] = {}
     for node in manifest["nodes"].values():
         if node["resource_type"] in {"model", "snapshot", "seed"}:
-            schemas.setdefault(node["schema"], set()).add(node["name"])
+            schemas.setdefault(node["schema"], set()).add(node["alias"])
     assert sorted(schemas) == ["main"]
     tests = [n for n in manifest["nodes"].values() if n["resource_type"] == "test"]
     assert {n["schema"] for n in tests} == {"dq_failures"}

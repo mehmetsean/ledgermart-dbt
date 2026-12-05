@@ -31,7 +31,16 @@ MONEY = {
 }
 
 
-def run_dbt(command: str, db: Path, work: Path, project: Path = ROOT) -> dict[str, str]:
+def versioned_name(unique_id: str) -> str:
+    parts = unique_id.split(".")
+    if parts[0] == "model" and len(parts) == 4:
+        return f"{parts[2]}_{parts[3]}"
+    return parts[2]
+
+
+def run_dbt(
+    command: str | list[str], db: Path, work: Path, project: Path = ROOT
+) -> dict[str, str]:
     env = {
         "PATH": str(DBT.parent),
         "LEDGERMART_DB": str(db),
@@ -42,15 +51,17 @@ def run_dbt(command: str, db: Path, work: Path, project: Path = ROOT) -> dict[st
         "DBT_PARTIAL_PARSE": "false",
         "DBT_SEND_ANONYMOUS_USAGE_STATS": "false",
     }
-    done = subprocess.run(
-        [str(DBT), *command.split()], env=env, capture_output=True, text=True
-    )
+    args = command.split() if isinstance(command, str) else command
+    done = subprocess.run([str(DBT), *args], env=env, capture_output=True, text=True)
     results: dict[str, str] = {"exit": str(done.returncode), "out": done.stdout}
     path = work / "target" / "run_results.json"
     if path.is_file():
         for item in json.loads(path.read_text(encoding="utf-8"))["results"]:
             parts = item["unique_id"].split(".")
-            key = "unit:" + parts[3] if parts[0] == "unit_test" else parts[2]
+            if parts[0] == "unit_test":
+                key = "unit:" + parts[3]
+            else:
+                key = versioned_name(item["unique_id"])
             results[key] = item["status"]
     return results
 
@@ -69,11 +80,20 @@ def read_manifest(work: Path) -> dict[str, Any]:
 def model_names(manifest: dict[str, Any], folder: str) -> list[str]:
     prefix = f"models/{folder}/"
     return sorted(
-        node["name"]
+        versioned_name(node["unique_id"])
         for node in manifest["nodes"].values()
         if node["resource_type"] == "model"
         and node["original_file_path"].startswith(prefix)
     )
+
+
+def model_node(manifest: dict[str, Any], name: str) -> dict[str, Any]:
+    for node in manifest["nodes"].values():
+        if node["resource_type"] == "model":
+            if versioned_name(node["unique_id"]) == name:
+                found: dict[str, Any] = node
+                return found
+    raise KeyError(name)
 
 
 def data_test_names(manifest: dict[str, Any], folder: str) -> list[str]:
@@ -82,7 +102,8 @@ def data_test_names(manifest: dict[str, Any], folder: str) -> list[str]:
         node["name"]
         for node in manifest["nodes"].values()
         if node["resource_type"] == "test"
-        and node.get("attached_node", "").split(".")[-1] in models
+        and node.get("attached_node")
+        and versioned_name(node["attached_node"]) in models
     )
 
 

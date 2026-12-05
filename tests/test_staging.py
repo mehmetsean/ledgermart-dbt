@@ -20,6 +20,7 @@ from .dbt_helpers import (
     model_names,
     read_manifest,
     run_dbt,
+    versioned_name,
 )
 
 
@@ -60,7 +61,7 @@ def test_row_counts_and_cents_match_raw(built: dict[str, Path]) -> None:
 def test_every_model_and_column_has_a_description(built: dict[str, Path]) -> None:
     manifest = read_manifest(built["work"])
     models = {
-        node["name"]: node
+        versioned_name(node["unique_id"]): node
         for node in manifest["nodes"].values()
         if node["resource_type"] == "model"
     }
@@ -73,12 +74,12 @@ def test_every_model_and_column_has_a_description(built: dict[str, Path]) -> Non
         + model_names(manifest, "dq")
     )
     con = duckdb.connect(str(built["db"]), read_only=True)
-    for name, node in models.items():
+    for node in models.values():
         assert node["description"].strip()
         actual = con.execute(
             "SELECT column_name FROM information_schema.columns "
             "WHERE table_name = ? ORDER BY ordinal_position",
-            [name],
+            [node["alias"]],
         ).fetchall()
         assert sorted(column for (column,) in actual) == sorted(node["columns"])
         for column in node["columns"].values():
