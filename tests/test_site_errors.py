@@ -1,5 +1,6 @@
 import re
 import shutil
+from collections.abc import Callable
 from pathlib import Path
 
 import duckdb
@@ -222,9 +223,9 @@ def test_docs_copy_is_written_before_the_pages(
     order: list[str] = []
     real = site.save
 
-    def spy(path: Path, write: object) -> None:
+    def spy(path: Path, write: Callable[[Path], object]) -> None:
         order.append(path.name if path.parent == out else f"docs/{path.name}")
-        real(path, write)  # type: ignore[arg-type]
+        real(path, write)
 
     monkeypatch.setattr(site, "save", spy)
     write_site(db, out, docs)

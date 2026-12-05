@@ -85,6 +85,12 @@ def failed(results: dict[str, str]) -> list[str]:
     return sorted(name for name, status in results.items() if status in bad)
 
 
+def whole(value: object) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise TypeError(f"expected an int, got {type(value).__name__}")
+    return value
+
+
 def read_manifest(work: Path) -> dict[str, Any]:
     path = work / "target" / "manifest.json"
     manifest: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
