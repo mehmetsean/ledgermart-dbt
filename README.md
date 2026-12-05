@@ -65,7 +65,7 @@ The list below is what is built. Parts of the first plan that are not built are 
 - Semantic layer: five semantic models and eight metrics, checked against plain SQL.
 - Vendor snapshot with a script for an invented second load.
 - dbt model versions on `dim_customer`: v1 keeps `terms_days`, v2 renames it to `payment_terms_days` and is the latest, and v1 has a deprecation date ([ADR 0019](docs/adr/0019-customer-model-versions.md), tests/test_marts.py).
-- Twelve singular tests (tests/singular), failed rows in the `dq_failures` schema and the view `dq_test_summary`. One test only warns on purpose: a null invoice due date, which lands in the NO_DUE_DATE aging bucket ([ADR 0009](docs/adr/0009-open-items-and-aging.md)).
+- Twelve singular tests (tests/singular), failed rows in the `dq_failures` schema and the view `dq_test_summary`. Two tests only warn on purpose: the null due date checks on AR and AP invoices, which land in the NO_DUE_DATE aging bucket ([ADR 0009](docs/adr/0009-open-items-and-aging.md)).
 - A planted break for each singular test, property-based tests over random seeds, one 14 month case that crosses a year end, and a golden file of key numbers for seed 1 (tests/golden).
 - A benchmark against naive report queries (docs/benchmark.md).
 - A dbt exposure (`finance_dashboard`, for a dashboard that is not built here), doc blocks for finance terms (models/docs.md) and one test from the dbt_utils package: the staging journal lines have as many rows as the raw table (tests/test_project_parts.py).
