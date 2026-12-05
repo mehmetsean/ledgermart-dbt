@@ -1,12 +1,14 @@
 # ledgermart-dbt
 
+**Problem.** Ledger reports can be wrong in ways that key and not-null tests miss: an entry that does not balance, a balance sheet that does not tie, or AR and AP that drift from their control accounts.
+
+**What was measured.** Whether each of twelve singular tests catches a planted break (tests/test_mutations.py), whether the eight metrics equal a plain SQL query in every month (tests/test_semantic_layer.py), key numbers for seed 1 (tests/golden), and the time of a layered dbt build against a naive query per report ([docs/benchmark.md](docs/benchmark.md)).
+
+**Result.** On synthetic data, every planted break fails its test and a clean build passes all twelve. The eight metrics match their SQL. For seed 1 and two months, debits equal credits in each month, 1,251,667.77 in January 2025. In the recorded run, a fresh dbt run of a report chain takes 3 to 6 seconds and the naive query 10 to 30 milliseconds, at 78 to 30814 journal lines, so the layers cost time and are kept for shared logic and tests. Those timings were recorded before the dbt_utils package was added and were not rerun.
+
 A small dbt project that models a ledger as a finance star schema on DuckDB. It turns synthetic bookkeeping tables into a trial balance, an income statement, a balance sheet, AR and AP aging, a monthly cash bridge and a semantic layer with eight metrics. Tests encode accounting rules: every journal entry balances, assets equal liabilities plus equity, the control accounts tie to the open items, and GL cash ties to the bank plus reconciling items. It runs on a laptop with no cloud account.
 
 Not affiliated with dbt Labs. dbt and DuckDB are named only to say what the project runs on.
-
-## Why
-
-Finance data work needs checks that an accountant would recognize, not only key tests. This repo shows one way to write them in dbt, and how to prove a check can fail: each singular test has a planted break that the test must catch.
 
 ## Check it
 

@@ -107,19 +107,23 @@ def test_build_defaults_match_the_readme() -> None:
     )
 
 
-def test_benchmark_ranges_match_the_benchmark_file() -> None:
+def ranges() -> dict[str, tuple[int, int]]:
     lines, dbt, naive = bench()
-    low_s, high_s = (int(n) for n in re.findall(r"(\d+) to (\d+) seconds", README)[0])
-    assert (low_s, high_s) == (math.floor(min(dbt)), math.ceil(max(dbt)))
-    low_ms, high_ms = (
-        int(n) for n in re.findall(r"(\d+) to (\d+) milliseconds", README)[0]
-    )
-    assert low_ms == math.floor(min(naive) * 100) * 10
-    assert high_ms == math.ceil(max(naive) * 100) * 10
-    low_l, high_l = (
-        int(n) for n in re.findall(r"(\d+) to (\d+) journal lines", README)[0]
-    )
-    assert (low_l, high_l) == (min(lines), max(lines))
+    return {
+        "seconds": (math.floor(min(dbt)), math.ceil(max(dbt))),
+        "milliseconds": (
+            math.floor(min(naive) * 100) * 10,
+            math.ceil(max(naive) * 100) * 10,
+        ),
+        "journal lines": (min(lines), max(lines)),
+    }
+
+
+def test_benchmark_ranges_match_the_benchmark_file() -> None:
+    for unit, pair in ranges().items():
+        found = re.findall(rf"(\d+) to (\d+) {unit}", README)
+        assert len(found) == 2
+        assert {(int(a), int(b)) for a, b in found} == {pair}
 
 
 def test_thirty_thousand_matches_the_largest_case() -> None:
@@ -233,3 +237,70 @@ def test_browser_check_setup_is_pinned_and_listed() -> None:
     notices = (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
     for name in ("playwright", "playwright-core"):
         assert f"- {name} {pins[0]}: Apache-2.0" in notices
+
+
+NUMBER = re.compile(r"\d[\d,.]*\d|\d|\b(?:" + "|".join(WORDS) + r")\b", re.I)
+
+
+def opening(text: str = README) -> str:
+    return text.split("\n", 1)[1].split("\nA small dbt project")[0]
+
+
+def golden_tie() -> tuple[int, str, str, int]:
+    data = json.loads(
+        (ROOT / "tests" / "golden" / "seed1_months2_small.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    tb = data["trial_balance_cents"]
+    assert len(tb) == data["months"]
+    assert all(m["debit"] == m["credit"] > 0 for m in tb.values())
+    month = min(tb)
+    cents = tb[month]["debit"]
+    return data["seed"], month, f"{cents // 100:,}.{cents % 100:02d}", data["months"]
+
+
+def opening_numbers() -> list[str]:
+    singular = len(list((ROOT / "tests" / "singular").glob("*.sql")))
+    metrics = len(top_names(ROOT / "models" / "marts" / "metrics.yml"))
+    names = {n: w for w, n in WORDS.items()}
+    seed, month, amount, months = golden_tie()
+    found = [names[singular]] * 2 + [names[metrics]] * 2
+    found += [str(seed)] * 2 + [names[months], amount, month[:4]]
+    for low, high in ranges().values():
+        found += [str(low), str(high)]
+    return sorted(found)
+
+
+def numbers_in(text: str) -> list[str]:
+    return sorted(n.lower() for n in NUMBER.findall(text))
+
+
+def test_opening_has_the_three_parts_in_order() -> None:
+    part = opening()
+    labels = ["**Problem.**", "**What was measured.**", "**Result.**"]
+    spots = [part.find(label) for label in labels]
+    assert -1 not in spots and spots == sorted(spots)
+    assert len([x for x in part.split("\n") if x.strip()]) == 3
+
+
+def test_every_number_in_the_opening_comes_from_a_source() -> None:
+    seed, month, _, _ = golden_tie()
+    assert seed == SEED
+    assert month == "2025-01" and "January 2025" in opening()
+    assert numbers_in(opening()) == opening_numbers()
+
+
+def test_opening_keeps_the_benchmark_date_note() -> None:
+    part = opening()
+    assert "before the dbt_utils package was added" in part
+    assert "[docs/benchmark.md](docs/benchmark.md)" in part
+
+
+def test_a_changed_number_in_the_opening_is_caught() -> None:
+    part = opening()
+    spots = list(NUMBER.finditer(part))
+    assert len(spots) == len(opening_numbers())
+    for spot in spots:
+        changed = part[: spot.start()] + "7777" + part[spot.end() :]
+        assert numbers_in(changed) != opening_numbers()
