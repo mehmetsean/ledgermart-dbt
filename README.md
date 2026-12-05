@@ -2,7 +2,7 @@
 
 **Problem.** Ledger reports can be wrong in ways that only show up across whole tables: an entry that does not balance, a balance sheet that does not tie, or AR and AP that drift from their control accounts.
 
-**What was measured.** Each of twelve singular tests was run against a copy of the data with a planted break (tests/test_mutations.py). The eight metrics were compared with a plain SQL query in every month (tests/test_semantic_layer.py). The key numbers for seed 1 were compared with a golden file (tests/golden). A layered dbt build was timed against a naive query for each report ([docs/benchmark.md](docs/benchmark.md)).
+**What was measured.** Each of twelve singular tests was run against a copy of the project with a planted break (tests/test_mutations.py). The eight metrics were compared with a plain SQL query in every month (tests/test_semantic_layer.py). The key numbers for seed 1 were compared with a golden file (tests/golden). A layered dbt build was timed against a naive query for each report ([docs/benchmark.md](docs/benchmark.md)).
 
 **Result.** On synthetic data, every planted break fails its test and a clean build passes all twelve. The eight metrics match their SQL. For seed 1 and two months, debits equal credits in each month, and January 2025 totals 1,251,667.77 on each side. In the recorded run, a fresh dbt run of a report chain took 3 to 6 seconds and the naive query 10 to 30 milliseconds, at 78 to 30814 journal lines, so the layers are kept for shared logic, not speed. Those timings were recorded before the dbt_utils package was added and were not rerun.
 

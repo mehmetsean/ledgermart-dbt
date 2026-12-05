@@ -129,6 +129,7 @@ def monthly(
 def test_every_metric_equals_its_report_in_every_month(
     monthly: dict[str, dict[str, int]], built: dict[str, Path]
 ) -> None:
+    assert sorted(MONTHLY) == sorted(METRICS)
     assert mismatches(monthly, built["db"]) == []
     for name in METRICS:
         assert len(monthly[name]) >= 2

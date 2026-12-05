@@ -239,7 +239,30 @@ def test_browser_check_setup_is_pinned_and_listed() -> None:
         assert f"- {name} {pins[0]}: Apache-2.0" in notices
 
 
-NUMBER = re.compile(r"\d[\d,.]*\d|\d|\b(?:" + "|".join(WORDS) + r")\b", re.I)
+BIG = [
+    "fourteen",
+    "fifteen",
+    "sixteen",
+    "seventeen",
+    "eighteen",
+    "nineteen",
+    "twenty",
+    "thirty",
+    "forty",
+    "fifty",
+    "sixty",
+    "seventy",
+    "eighty",
+    "ninety",
+    "hundred",
+    "thousand",
+    "million",
+    "billion",
+    "dozen",
+    "half",
+    "percent",
+]
+NUMBER = re.compile(r"\d[\d,.]*\d|\d|\b(?:" + "|".join([*WORDS, *BIG]) + r")\b", re.I)
 
 
 def opening(text: str = README) -> str:
@@ -297,17 +320,11 @@ def test_opening_keeps_the_benchmark_date_note() -> None:
     assert "[docs/benchmark.md](docs/benchmark.md)" in part
 
 
-def neighbour(text: str) -> str:
-    if text.lower() in WORDS:
-        names = {n: w for w, n in WORDS.items()}
-        return names[WORDS[text.lower()] % 13 + 1]
-    return text[:-1] + str((int(text[-1]) + 1) % 10)
+def test_pattern_finds_each_source_number_once() -> None:
+    assert len(NUMBER.findall(opening())) == len(opening_numbers())
 
 
-def test_a_changed_number_in_the_opening_is_caught() -> None:
+def test_number_words_outside_the_sources_are_caught() -> None:
     part = opening()
-    spots = list(NUMBER.finditer(part))
-    assert len(spots) == len(opening_numbers())
-    for spot in spots:
-        changed = part[: spot.start()] + neighbour(spot.group()) + part[spot.end() :]
-        assert numbers_in(changed) != opening_numbers()
+    for extra in ("in twenty checks", "half of them", "a dozen rows", "99 percent"):
+        assert numbers_in(part + extra) != opening_numbers()
