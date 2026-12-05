@@ -190,13 +190,16 @@ def verify(db: Path) -> dict[str, int]:
     return counts
 
 
+RUNS_MAX = 100
+
+
 def median_seconds(
     action: Callable[[], object],
     runs: int,
     clock: Callable[[], float] = time.perf_counter,
 ) -> float:
-    if runs < 1:
-        raise ValueError("runs must be at least 1")
+    if type(runs) is not int or not 1 <= runs <= RUNS_MAX:
+        raise ValueError(f"runs must be a whole number from 1 to {RUNS_MAX}")
     times = []
     for _ in range(runs):
         start = clock()

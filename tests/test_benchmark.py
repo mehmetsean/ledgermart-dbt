@@ -94,10 +94,17 @@ def test_median_seconds_takes_the_middle_run() -> None:
     assert median_seconds(lambda: None, 3, lambda: next(ticks)) == 5.0
 
 
-@pytest.mark.parametrize("runs", [0, -1])
-def test_median_seconds_rejects_fewer_than_one_run(runs: int) -> None:
+def test_median_seconds_accepts_100_runs() -> None:
     calls: list[int] = []
-    with pytest.raises(ValueError, match=re.escape("runs must be at least 1")):
+    median_seconds(lambda: calls.append(1), 100, lambda: 0.0)
+    assert len(calls) == 100
+
+
+@pytest.mark.parametrize("runs", [0, -1, 101, 2.5, True])
+def test_median_seconds_rejects_runs_outside_1_to_100(runs: int) -> None:
+    calls: list[int] = []
+    text = "runs must be a whole number from 1 to 100"
+    with pytest.raises(ValueError, match=re.escape(text)):
         median_seconds(lambda: calls.append(1), runs)
     assert calls == []
 
@@ -210,7 +217,7 @@ def test_recorded_command_keeps_the_options() -> None:
 
 
 @pytest.mark.parametrize(
-    "runs", ["0", "-2", "x", "", "101", "1_0", " 2", "+1", "\uff12"]
+    "runs", ["0", "-2", "x", "", "101", "1.5", "1_0", " 2", "+1", "\uff12"]
 )
 def test_runs_outside_1_to_100_is_a_clean_usage_error(
     runs: str, capsys: pytest.CaptureFixture[str]

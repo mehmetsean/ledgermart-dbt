@@ -119,7 +119,14 @@ def test_null_due_date_warns_and_reaches_the_no_due_date_bucket(
     results = run_dbt("build", fresh, tmp_path)
     assert results["exit"] == "0"
     assert failed(results) == []
-    assert results[f"not_null_stg_{kind}_invoices_due_date"] == "warn"
+    test = f"not_null_stg_{kind}_invoices_due_date"
+    assert results[test] == "warn"
+    summary = rows(
+        fresh, "SELECT test_count FROM dq_test_summary WHERE result = 'warn'"
+    )
+    assert whole(summary[0][0]) == 1
+    stored = rows(fresh, f"SELECT count(*) FROM dq_failures.{test}")
+    assert whole(stored[0][0]) == 1
     got = rows(
         fresh,
         f"SELECT invoice_id, aging_bucket, days_past_due "
@@ -131,7 +138,7 @@ def test_null_due_date_warns_and_reaches_the_no_due_date_bucket(
         f"SELECT sum(invoice_count) FROM rpt_{kind}_aging "
         f"WHERE aging_bucket = 'NO_DUE_DATE'",
     )
-    assert report[0][0] == months
+    assert whole(report[0][0]) == whole(months)
 
 
 @pytest.mark.parametrize(("kind", "table", "column"), SETTLEMENTS)

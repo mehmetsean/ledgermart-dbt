@@ -10,14 +10,13 @@ from pathlib import Path
 
 import duckdb
 
-from ledgermart_dbt.benchmark import REPORTS, measure, table
+from ledgermart_dbt.benchmark import REPORTS, RUNS_MAX, measure, table
 from ledgermart_dbt.loader import load_raw
 from ledgermart_dbt.pipeline import path_arg
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "benchmark.md"
 SEED = 1
-RUNS_MAX = 100
 CASES = ["1:small", "12:small", "12:large", "36:large"]
 FIRST = (
     "Synthetic data from synthbiz. All rights reserved by Mehmet Tuzunkan.\n\n"
@@ -34,7 +33,7 @@ COMMANDS = """
 4. `{run}`
 
 Options: `--cases 1:small 12:large` picks months and synthbiz size, `--runs 5`
-sets the number of runs, `--machine text` adds text to the machine line and
+sets the number of runs (1 to 100), `--machine text` adds text to the machine line and
 `--out path` sets the file. Set `TMPDIR` to put the temporary data on another
 disk. The default cases are 1:small, 12:small, 12:large and 36:large (seed 1).
 
@@ -115,7 +114,7 @@ def make_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--machine", default="", help="extra text, for example the chip"
     )
-    parser.add_argument("--runs", type=runs_arg, default=3)
+    parser.add_argument("--runs", type=runs_arg, default=3, help="1 to 100")
     parser.add_argument("--out", type=path_arg, default=OUT)
     return parser
 

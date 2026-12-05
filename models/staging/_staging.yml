@@ -167,7 +167,7 @@ models:
         data_tests:
           - not_null
       - name: due_date
-        description: "Due date. A null warns and flows on to the NO_DUE_DATE aging bucket."
+        description: "Due date. A null due date warns and flows on to the NO_DUE_DATE aging bucket."
         data_tests:
           - not_null:
               config:
@@ -319,7 +319,7 @@ models:
         data_tests:
           - not_null
       - name: due_date
-        description: "Due date. A null warns and flows on to the NO_DUE_DATE aging bucket."
+        description: "Due date. A null due date warns and flows on to the NO_DUE_DATE aging bucket."
         data_tests:
           - not_null:
               config:
