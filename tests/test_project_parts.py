@@ -1,10 +1,12 @@
 import json
 import re
 import shutil
+import tomllib
 from pathlib import Path
 
 import duckdb
 import pytest
+import yaml
 
 from ledgermart_dbt.loader import SIDE_ENDS
 
@@ -122,18 +124,132 @@ def test_check_installs_packages_before_the_tests(name: str) -> None:
 MYPY = "mypy --strict src scripts tests"
 
 
-def mypy_commands(text: str) -> list[str]:
-    found = []
-    for line in text.splitlines():
-        if "mypy" in line:
-            found.append(line.strip().removeprefix("- run:").strip())
-    return found
+MYPY_TABLE = {"strict": True, "files": ["src", "scripts", "tests"]}
+STRICT = "set -euo pipefail"
 
 
-@pytest.mark.parametrize("name", [".github/workflows/ci.yml", "scripts/check_all.sh"])
-def test_check_runs_strict_mypy_on_src_scripts_tests(name: str) -> None:
-    text = (ROOT / name).read_text("utf-8")
-    assert mypy_commands(text) == [MYPY]
+def ci_pins_mypy(text: str) -> bool:
+    jobs = yaml.safe_load(text)["jobs"]
+    test = jobs["test"]
+    steps = [step for job in jobs.values() for step in job.get("steps", [])]
+    found = [step for step in steps if "mypy" in str(step)]
+    return (
+        found == [{"run": MYPY}]
+        and found[0] in test["steps"]
+        and "continue-on-error" not in test
+        and "if" not in test
+        and jobs["ci"]["needs"] == ["test"]
+    )
+
+
+def script_pins_mypy(text: str) -> bool:
+    lines = [line.strip() for line in text.splitlines()]
+    found = [line for line in lines if "mypy" in line]
+    if found != [MYPY] or STRICT not in lines:
+        return False
+    if any(line.startswith("set +") for line in lines):
+        return False
+    return lines.index(STRICT) < lines.index(MYPY)
+
+
+def pyproject_pins_mypy(text: str) -> bool:
+    return bool(tomllib.loads(text)["tool"]["mypy"] == MYPY_TABLE)
+
+
+def test_ci_runs_strict_mypy_in_a_plain_step() -> None:
+    assert ci_pins_mypy((ROOT / ".github/workflows/ci.yml").read_text("utf-8"))
+
+
+def test_check_all_runs_strict_mypy_on_its_own_line() -> None:
+    assert script_pins_mypy((ROOT / "scripts/check_all.sh").read_text("utf-8"))
+
+
+def test_pyproject_pins_strict_mypy_files() -> None:
+    assert pyproject_pins_mypy((ROOT / "pyproject.toml").read_text("utf-8"))
+
+
+GOOD_CI = (
+    "jobs:\n"
+    "  test:\n"
+    "    steps:\n"
+    "      - run: ruff check .\n"
+    "      - run: mypy --strict src scripts tests\n"
+    "  ci:\n"
+    "    needs: [test]\n"
+    "    if: always()\n"
+    "    steps:\n"
+    "      - run: echo done\n"
+)
+GOOD_SCRIPT = "set -euo pipefail\nruff check .\nmypy --strict src scripts tests\n"
+GOOD_TOML = '[tool.mypy]\nstrict = true\nfiles = ["src", "scripts", "tests"]\n'
+
+
+def test_pin_helpers_accept_the_good_forms() -> None:
+    assert ci_pins_mypy(GOOD_CI)
+    assert script_pins_mypy(GOOD_SCRIPT)
+    assert pyproject_pins_mypy(GOOD_TOML)
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        (MYPY + "\n", MYPY + "\n        continue-on-error: true\n"),
+        ("- run: " + MYPY, "- if: false\n        run: " + MYPY),
+        (MYPY, "mypy --strict src scripts"),
+        (MYPY, MYPY + " || true"),
+        ("  test:\n    steps:\n", "  test:\n    continue-on-error: true\n    steps:\n"),
+        ("  test:\n    steps:\n", "  test:\n    if: false\n    steps:\n"),
+        ("needs: [test]", "needs: []"),
+        (
+            "      - run: " + MYPY + "\n  ci:\n",
+            "  types:\n    steps:\n      - run: " + MYPY + "\n  ci:\n",
+        ),
+    ],
+)
+def test_ci_pin_rejects_weakened_step(old: str, new: str) -> None:
+    assert old in GOOD_CI
+    assert not ci_pins_mypy(GOOD_CI.replace(old, new))
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        (MYPY, "# " + MYPY),
+        (MYPY, "echo " + MYPY),
+        (MYPY, MYPY + " || true"),
+        (STRICT, "set -uo pipefail"),
+        ("ruff check .", "set +e"),
+        (STRICT + "\n", ""),
+    ],
+)
+def test_check_all_pin_rejects_weakened_line(old: str, new: str) -> None:
+    assert old in GOOD_SCRIPT
+    assert not script_pins_mypy(GOOD_SCRIPT.replace(old, new))
+
+
+def test_check_all_pin_rejects_strict_mode_after_mypy() -> None:
+    script = "ruff check .\n" + MYPY + "\n" + STRICT + "\n"
+    assert not script_pins_mypy(script)
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        "ignore_errors = true\n",
+        '[[tool.mypy.overrides]]\nmodule = "tests.*"\nignore_errors = true\n',
+    ],
+)
+def test_pyproject_pin_rejects_extra_mypy_settings(extra: str) -> None:
+    assert not pyproject_pins_mypy(GOOD_TOML + extra)
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [("strict = true", "strict = false"), ('"scripts", ', "")],
+)
+def test_pyproject_pin_rejects_changed_settings(old: str, new: str) -> None:
+    assert old in GOOD_TOML
+    assert not pyproject_pins_mypy(GOOD_TOML.replace(old, new))
 
 
 def test_no_other_package_test_is_used(built: dict[str, Path]) -> None:
