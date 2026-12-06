@@ -47,9 +47,10 @@ def test_size_outside_the_list_is_refused(
 ) -> None:
     err = fails(capsys, "--size", "huge")
     assert "invalid choice: 'huge'" in err
-    assert "choose from" in err
+    line = err.split("error:", 1)[1]
+    assert "choose from" in line
     for name in ("small", "medium", "large"):
-        assert name in err
+        assert name in line
 
 
 @pytest.mark.parametrize("size", ["small", "medium", "large"])
