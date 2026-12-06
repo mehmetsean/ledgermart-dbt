@@ -57,12 +57,12 @@ READING = """
   The build pays for dbt start up and for writing tables. The naive query
   only reads. This is the cost of the layers, and it was measured.
 - Reading a table that is already built and running the naive query are both
-  in the range of 8 to 30 ms here. The gap is at most about 15 ms in the run
+  in the range of 8 to 40 ms here. The gap is at most about 20 ms in the run
   recorded in this file. Which one is faster can change between runs, and no
   significance test was run.
 - The largest case has about thirty thousand journal lines. Across 78 to
-  30814 lines the dbt run stays within about 3 to 6 s and the naive query
-  within about 10 to 30 ms. Fixed costs dominate, so the growth with size is
+  30814 lines the dbt run stays within about 3 to 7 s and the naive query
+  within about 10 to 40 ms. Fixed costs dominate, so the growth with size is
   not visible. No size was found where the naive query gets slow.
 - The layers are not a speed claim. They are for shared logic that is written
   once, tested once and reused by every report (see ADR 0004 and ADR 0015).
