@@ -34,7 +34,7 @@ query return the same rows in the same order. A difference stops the run.
 
 ## Results
 
-### 1 months, size small, 78 journal lines
+### 1 month, size small, 78 journal lines
 
 | Report | Rows | dbt run (s) | Models only (s) | Read built (s) | Naive (s) |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -68,20 +68,13 @@ query return the same rows in the same order. A difference stops the run.
 
 ## Reading
 
-- A fresh layered build is slower than the naive query at every size tried.
-  The build pays for dbt start up and for writing tables. The naive query
-  only reads. This is the cost of the layers, and it was measured.
-- Reading a table that is already built and running the naive query are both
-  in the range of 8 to 40 ms here. The gap is at most about 20 ms in the run
-  recorded in this file. Which one is faster can change between runs, and no
-  significance test was run.
-- The largest case has about thirty thousand journal lines. Across 78 to
-  30814 lines the dbt run stays within about 3 to 7 s and the naive query
-  within about 10 to 40 ms. Fixed costs dominate, so the growth with size is
-  not visible. No size was found where the naive query gets slow.
-- The layers are not a speed claim. They are for shared logic that is written
-  once, tested once and reused by every report (see ADR 0004 and ADR 0015).
-- One machine, one seed, three runs. Numbers from another machine can differ.
+- A fresh layered build is slower than the naive query in every row. The build pays for dbt start up and for writing tables. The naive query only reads.
+- Reading a built table took between 9.8 and 17.6 ms and the naive query between 13.5 and 21.1 ms. The largest gap between the two in one row is about 8.7 ms in the tables above. Which one is faster can change between runs, and no significance test was run.
+- Across 78 to 30814 journal lines the dbt run took between 4.2 and 5.4 s. Fixed costs dominate, and 4 sizes on one machine show no growth rate. At the 4 sizes tested, the naive query stayed at or below 21.1 ms.
+- The layers are not a speed claim. They are for shared logic that is written once, tested once and reused by every report (see ADR 0004 and ADR 0015).
+- One machine, one seed, 3 runs. Numbers from another machine can differ.
+- The script does not record other work running on the machine. The tables show medians of 3 runs with no spread, so the noise between runs is not in the file.
+- The commit that was measured is not recorded in this file.
 
 ## Complexity claims
 

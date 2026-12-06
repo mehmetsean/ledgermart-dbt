@@ -15,11 +15,15 @@ from ledgermart_dbt.benchmark import (
     NAIVE_TRIAL,
     REPORTS,
     BenchmarkMismatch,
+    Case,
     Result,
     check_equal,
     fetch,
     measure,
     median_seconds,
+    parse_cases,
+    plural,
+    reading,
     table,
     verify,
 )
@@ -181,7 +185,7 @@ def test_script_writes_the_benchmark_file(tmp_path: Path) -> None:
     subprocess.run(command, check=True, capture_output=True, cwd=tmp_path)
     text = out.read_text(encoding="utf-8")
     assert "Synthetic data from synthbiz" in text
-    assert "### 1 months, size small, " in text
+    assert "### 1 month, size small, " in text
     for report in REPORTS:
         assert f"| {report.name} |" in text
 
@@ -251,8 +255,94 @@ def test_committed_benchmark_file_holds_the_script_text() -> None:
     assert found is not None
     args = module.make_parser().parse_args(["--machine", found[1]])
     assert module.commands(args) in text
-    assert module.READING in text
+    runs = re.findall(r"median of (\d+) runs", text)
+    assert len(runs) == 1
+    cases = parse_cases(text)
+    assert len(cases) == 4 and all(len(c.results) == 3 for c in cases)
+    assert text.endswith(reading(cases, int(runs[0])))
     assert module.CASES == ["1:small", "12:small", "12:large", "36:large"]
     for case in module.CASES:
         months, size = case.split(":")
-        assert f"### {months} months, size {size}, " in text
+        assert f"### {plural(int(months), 'month')}, size {size}, " in text
+
+
+def test_committed_reading_numbers_match_the_tables() -> None:
+    text = (ROOT / "docs" / "benchmark.md").read_text(encoding="utf-8")
+    rows = re.findall(
+        r"^\| (?:trial balance|income statement|balance sheet) \|(.*)$", text, re.M
+    )
+    cells = [[float(c) for c in row.strip().strip("|").split("|")] for row in rows]
+    build = [c[1] for c in cells]
+    read = [c[3] * 1000 for c in cells]
+    naive = [c[4] * 1000 for c in cells]
+    gap = max(abs(c[3] - c[4]) * 1000 for c in cells)
+    part = text.split("\n## Reading\n")[1]
+    assert f"between {min(read):.1f} and {max(read):.1f} ms" in part
+    assert f"between {min(naive):.1f} and {max(naive):.1f} ms" in part
+    assert f"about {gap:.1f} ms in the tables above" in part
+    assert f"between {min(build):.1f} and {max(build):.1f} s." in part
+    assert f"at or below {max(naive):.1f} ms." in part
+    assert "slower than the naive query in every row" in part
+    assert all(c[1] > c[4] for c in cells)
+
+
+def two_cases() -> list[Case]:
+    small = Case(
+        100,
+        (
+            Result("trial balance", 5, 4.04, 0.3, 0.0101, 0.0150),
+            Result("balance sheet", 3, 3.96, 0.3, 0.0200, 0.0120),
+        ),
+    )
+    large = Case(900, (Result("trial balance", 9, 6.26, 0.5, 0.0090, 0.0310),))
+    return [small, large]
+
+
+def test_reading_uses_hand_derived_numbers() -> None:
+    text = reading(two_cases(), 3)
+    assert "slower than the naive query in every row." in text
+    assert (
+        "between 9.0 and 20.0 ms and the naive query between 12.0 and 31.0 ms" in text
+    )
+    assert "about 22.0 ms in the tables above" in text
+    assert "Across 100 to 900 journal lines" in text
+    assert "between 4.0 and 6.3 s." in text
+    assert "and 2 sizes on one machine" in text
+    assert "at or below 31.0 ms." in text
+    assert "one seed, 3 runs." in text
+    claim = "| A fresh layered build is slower than the naive query at these sizes"
+    assert f"{claim} | measured |" in text
+
+
+def test_reading_counts_rows_where_the_build_is_not_slower() -> None:
+    case = Case(10, (Result("trial balance", 1, 0.001, 0.0, 0.001, 0.002),))
+    text = reading([*two_cases(), case], 1)
+    assert "slower than the naive query in 3 of 4 rows." in text
+    assert "| not true in every row |" in text
+    assert "one seed, 1 run." in text
+    assert "At the 3 sizes tested" in text
+
+
+def test_reading_rejects_no_rows() -> None:
+    with pytest.raises(ValueError, match="^no benchmark rows$"):
+        reading([Case(10, ())], 3)
+
+
+@pytest.mark.parametrize(
+    ("count", "word", "said"),
+    [(1, "month", "1 month"), (0, "run", "0 runs"), (12, "month", "12 months")],
+)
+def test_plural(count: int, word: str, said: str) -> None:
+    assert plural(count, word) == said
+
+
+def test_parse_cases_reads_back_the_tables() -> None:
+    cases = two_cases()
+    text = "\n".join(
+        table(f"{n} months, size small", c.journal_lines, list(c.results))
+        for n, c in enumerate(cases)
+    )
+    back = parse_cases("# Benchmark\n\n" + text)
+    assert [c.journal_lines for c in back] == [100, 900]
+    assert back[1].results == (Result("trial balance", 9, 6.26, 0.5, 0.009, 0.031),)
+    assert back[0].results[1] == Result("balance sheet", 3, 3.96, 0.3, 0.02, 0.012)
