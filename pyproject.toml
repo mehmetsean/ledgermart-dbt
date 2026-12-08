@@ -16,7 +16,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dbt = [
-    "dbt-core==1.12.7",
+    "dbt-core==1.12.8",
     "dbt-duckdb==1.11.1",
     "dbt-metricflow==0.16.0",
 ]
