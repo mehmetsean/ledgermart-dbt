@@ -69,7 +69,7 @@ With N journal lines, A accounts, P periods and I open invoices, the expected co
 
 ## Benchmark
 
-Built: `python scripts/benchmark.py`. For the trial balance, the income statement and the balance sheet it compares the layered build with one self-contained naive query per report on the raw tables (DuckDB), checks that the results are equal row for row (a difference stops the run), and writes the median of three runs at four sizes to [docs/benchmark.md](benchmark.md), with the machine and the commands. In the recorded run the layered build is slower than the naive query at every size, so no speed claim is made for the layers (ADR 0015). The recorded timings were measured before the dbt_utils package was added to the project.
+Built: `python scripts/benchmark.py`. For the trial balance, the income statement and the balance sheet it compares the layered build with one self-contained naive query per report on the raw tables (DuckDB), checks that the results are equal row for row (a difference stops the run), and writes the median of three runs at four sizes to [docs/benchmark.md](benchmark.md), with the machine and the commands. In the recorded run on one machine the layered build is slower than the naive query at every size, so no speed claim is made for the layers (ADR 0015).
 
 ## Liability
 

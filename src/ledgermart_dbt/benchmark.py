@@ -1,4 +1,5 @@
 import json
+import re
 import shutil
 import statistics
 import subprocess
@@ -260,3 +261,88 @@ def table(label: str, journal_lines: int, results: list[Result]) -> str:
         for r in results
     ]
     return head + "\n".join(lines) + "\n"
+
+
+@dataclass(frozen=True)
+class Case:
+    journal_lines: int
+    results: tuple[Result, ...]
+
+
+HEAD = re.compile(r"^### .*, (\d+) journal lines$", re.M)
+ROW = re.compile(
+    r"^\| ([a-z ]+) \| (\d+) \| ([\d.]+) \| ([\d.]+) \| ([\d.]+) \| ([\d.]+) \|$"
+)
+
+
+def parse_cases(text: str) -> list[Case]:
+    cases = []
+    parts = HEAD.split(text)
+    for lines, body in zip(parts[1::2], parts[2::2], strict=True):
+        found = [ROW.match(x) for x in body.split("\n")]
+        rows = [m for m in found if m is not None]
+        results = tuple(
+            Result(m[1], int(m[2]), *(float(m[n]) for n in range(3, 7))) for m in rows
+        )
+        cases.append(Case(int(lines), results))
+    return cases
+
+
+def plural(count: int, word: str) -> str:
+    return f"{count} {word}" if count == 1 else f"{count} {word}s"
+
+
+def ms(seconds: float) -> str:
+    return f"{seconds * 1000:.1f}"
+
+
+def reading(cases: list[Case], runs: int) -> str:
+    rows = [r for c in cases for r in c.results]
+    if not rows:
+        raise ValueError("no benchmark rows")
+    build = [r.build_s for r in rows]
+    read = [r.read_s for r in rows]
+    naive = [r.naive_s for r in rows]
+    gap = max(abs(r.read_s - r.naive_s) for r in rows)
+    lines = [c.journal_lines for c in cases]
+    slower = sum(r.build_s > r.naive_s for r in rows)
+    if slower == len(rows):
+        where = "in every row"
+    else:
+        where = f"in {slower} of {len(rows)} rows"
+    sizes = plural(len(cases), "size")
+    text = "\n## Reading\n\n"
+    text += f"- A fresh layered build is slower than the naive query {where}. "
+    text += "The build pays for dbt start up and for writing tables. "
+    text += "The naive query only reads.\n"
+    text += f"- Reading a built table took between {ms(min(read))} and "
+    text += f"{ms(max(read))} ms and the naive query between {ms(min(naive))} and "
+    text += f"{ms(max(naive))} ms. The largest gap between the two in one row is "
+    text += f"about {ms(gap)} ms in the tables above. Which one is faster can "
+    text += "change between runs, and no significance test was run.\n"
+    text += f"- Across {min(lines)} to {max(lines)} journal lines the dbt run took "
+    text += f"between {min(build):.1f} and {max(build):.1f} s, "
+    text += f"and {sizes} on one machine show no growth trend in these runs "
+    text += f"and no growth rate is fitted. At the {sizes} "
+    text += f"tested, the naive query stayed at or below {ms(max(naive))} ms.\n"
+    text += "- The layers are not a speed claim. They are for shared logic that "
+    text += "is written once, tested once and reused by every report "
+    text += "(see ADR 0004 and ADR 0015).\n"
+    text += f"- One machine, one seed, {plural(runs, 'run')}. "
+    text += "Numbers from another machine can differ.\n"
+    text += "- The script does not record other work running on the machine. "
+    text += f"The tables show medians of {plural(runs, 'run')} with no spread, "
+    text += "so the noise between runs is not in the file.\n"
+    text += "- The commit that was measured is not recorded in this file.\n"
+    status = "measured" if slower == len(rows) else "not true in every row"
+    text += "\n## Complexity claims\n\n"
+    text += "| Claim | Status |\n| --- | --- |\n"
+    text += "| Staging is a scan, O(N) | not measured |\n"
+    text += "| Entry totals are one hash aggregate, O(N) | not measured |\n"
+    text += "| Trial balance is O(A P log P) for A accounts and P periods "
+    text += "| not measured |\n"
+    text += "| Layered and naive reports return equal rows "
+    text += "| measured, every row above |\n"
+    text += "| A fresh layered build is slower than the naive query at these sizes "
+    text += f"| {status} |\n"
+    return text

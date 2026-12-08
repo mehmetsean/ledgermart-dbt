@@ -26,8 +26,8 @@ Each naive query is one scan of the journal lines, one hash aggregate by account
 The layered build is slower than the naive query at every size tried, because it pays for dbt start up and for writing tables. That is a cost of the layers, and the file says so. The layers are justified by shared logic and by tests on each step, not by speed. The sizes stop at about thirty thousand journal lines, so nothing here says how the two compare on a ledger of millions of lines.
 
 ## Limits
-- The recorded timings were measured before the dbt_utils package was added to the project. The benchmark was not rerun since.
 - One machine and one seed. Numbers from another machine can differ.
+- The tables show medians of three runs with no spread, so the noise between runs is not in the file.
 - The naive queries are written by the same author as the models and use the same account rules, so equality shows that the layering does not change the numbers. It does not show that the account rules are right. The hand-derived test covers the rules on a small ledger.
 - Only DuckDB is measured.
 - The timing includes dbt start up for each run, which a long-running service would not pay each time.

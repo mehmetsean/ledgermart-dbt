@@ -10,7 +10,15 @@ from pathlib import Path
 
 import duckdb
 
-from ledgermart_dbt.benchmark import REPORTS, RUNS_MAX, measure, table
+from ledgermart_dbt.benchmark import (
+    REPORTS,
+    RUNS_MAX,
+    Case,
+    measure,
+    plural,
+    reading,
+    table,
+)
 from ledgermart_dbt.loader import load_raw
 from ledgermart_dbt.pipeline import path_arg
 
@@ -49,34 +57,6 @@ disk. The default cases are 1:small, 12:small, 12:large and 36:large (seed 1).
 
 Before a row is timed, the script checks that the built report and the naive
 query return the same rows in the same order. A difference stops the run.
-"""
-READING = """
-## Reading
-
-- A fresh layered build is slower than the naive query at every size tried.
-  The build pays for dbt start up and for writing tables. The naive query
-  only reads. This is the cost of the layers, and it was measured.
-- Reading a table that is already built and running the naive query are both
-  in the range of 8 to 30 ms here. The gap is at most about 15 ms in the run
-  recorded in this file. Which one is faster can change between runs, and no
-  significance test was run.
-- The largest case has about thirty thousand journal lines. Across 78 to
-  30814 lines the dbt run stays within about 3 to 6 s and the naive query
-  within about 10 to 30 ms. Fixed costs dominate, so the growth with size is
-  not visible. No size was found where the naive query gets slow.
-- The layers are not a speed claim. They are for shared logic that is written
-  once, tested once and reused by every report (see ADR 0004 and ADR 0015).
-- One machine, one seed, three runs. Numbers from another machine can differ.
-
-## Complexity claims
-
-| Claim | Status |
-| --- | --- |
-| Staging is a scan, O(N) | not measured |
-| Entry totals are one hash aggregate, O(N) | not measured |
-| Trial balance is O(A P log P) for A accounts and P periods | not measured |
-| Layered and naive reports return equal rows | measured, every row above |
-| A fresh layered build is slower than the naive query at these sizes | measured |
 """
 
 
@@ -139,13 +119,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = make_parser().parse_args(argv)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     parts = []
+    done = []
     with tempfile.TemporaryDirectory() as folder:
         work = Path(folder)
         for case in cases(args):
             months, size = case.split(":")
             raw, count = make_raw(work, int(months), size)
             results = measure(raw, work / f"run{months}{size}", args.runs)
-            parts.append(table(f"{months} months, size {size}", count, results))
+            label = f"{plural(int(months), 'month')}, size {size}"
+            parts.append(table(label, count, results))
+            done.append(Case(count, tuple(results)))
     names = ", ".join(report.name for report in REPORTS)
     text = (
         "# Benchmark\n\n"
@@ -153,7 +136,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         + f"\nMachine: {args.machine + ', ' if args.machine else ''}{machine()}.\n"
     )
     text += f"Seed {SEED}, median of {args.runs} runs. Reports: {names}.\n"
-    body = text + commands(args) + "\n## Results\n\n" + "\n".join(parts) + READING
+    body = (
+        text
+        + commands(args)
+        + "\n## Results\n\n"
+        + "\n".join(parts)
+        + reading(done, args.runs)
+    )
     args.out.write_text(body, encoding="utf-8")
     return 0
 
