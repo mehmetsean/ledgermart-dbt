@@ -13,7 +13,7 @@ The reports hold the numbers, but a reader who wants revenue or open AR for a mo
 ## Decision
 Use option 2.
 
-- Files: `models/marts/semantic_models.yml` and `models/marts/metrics.yml`. Pins: dbt-core 1.12.7 (parses the files and writes `semantic_manifest.json`) and dbt-metricflow 0.16.0 (the `mf` command). Both are in the `dbt` extra of pyproject.toml.
+- Files: `models/marts/semantic_models.yml` and `models/marts/metrics.yml`. Pins: dbt-core 1.12.8 (parses the files and writes `semantic_manifest.json`) and dbt-metricflow 0.16.0 (the `mf` command). Both are in the `dbt` extra of pyproject.toml.
 - Five semantic models: `trial_balance` (debits and credits), `income_statement` (revenue and expense), `ar_open_items`, `ap_open_items` and `cash_bridge`. Entities are account, period, customer and vendor, plus one primary entity per model. Each has a monthly time dimension.
 - `dim_date` is the time spine (`time_spine` in `_marts.yml`, column `date_day`, day grain).
 - Eight metrics: `revenue`, `operating_expense`, `net_income` (derived: revenue minus operating expense), `open_ar`, `open_ap`, `ending_cash`, `total_debits` and `total_credits`. All are in integer cents. `operating_expense` is every EXPENSE account, because the chart has no separate cost of sales type.
