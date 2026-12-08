@@ -1,6 +1,5 @@
 import importlib.util
 import json
-import math
 import re
 from pathlib import Path
 from types import ModuleType
@@ -106,23 +105,20 @@ def test_build_defaults_match_the_readme() -> None:
     )
 
 
-def ranges() -> dict[str, tuple[int, int]]:
+def ranges() -> dict[str, tuple[str, str]]:
     lines, dbt, naive = bench()
     return {
-        "seconds": (math.floor(min(dbt)), math.ceil(max(dbt))),
-        "milliseconds": (
-            math.floor(min(naive) * 100) * 10,
-            math.ceil(max(naive) * 100) * 10,
-        ),
-        "journal lines": (min(lines), max(lines)),
+        "seconds": (f"{min(dbt):.1f}", f"{max(dbt):.1f}"),
+        "milliseconds": (f"{min(naive) * 1000:.1f}", f"{max(naive) * 1000:.1f}"),
+        "journal lines": (str(min(lines)), str(max(lines))),
     }
 
 
 def test_benchmark_ranges_match_the_benchmark_file() -> None:
     for unit, pair in ranges().items():
-        found = re.findall(rf"(\d+) to (\d+) {unit}", README)
+        found = re.findall(rf"([\d.]+) to ([\d.]+) {unit}", README)
         assert len(found) == 2
-        assert {(int(a), int(b)) for a, b in found} == {pair}
+        assert set(found) == {pair}
 
 
 def test_thirty_thousand_matches_the_largest_case() -> None:
@@ -246,7 +242,7 @@ def opening_numbers() -> list[str]:
     found = [names[singular]] * 2 + [names[metrics]] * 2
     found += [str(seed)] * 2 + [names[months], amount, month[:4]]
     for low, high in ranges().values():
-        found += [str(low), str(high)]
+        found += [low, high]
     return sorted(found)
 
 

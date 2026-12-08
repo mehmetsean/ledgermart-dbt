@@ -280,7 +280,7 @@ def test_committed_reading_numbers_match_the_tables() -> None:
     assert f"between {min(read):.1f} and {max(read):.1f} ms" in part
     assert f"between {min(naive):.1f} and {max(naive):.1f} ms" in part
     assert f"about {gap:.1f} ms in the tables above" in part
-    assert f"between {min(build):.1f} and {max(build):.1f} s." in part
+    assert f"between {min(build):.1f} and {max(build):.1f} s," in part
     assert f"at or below {max(naive):.1f} ms." in part
     assert "slower than the naive query in every row" in part
     assert all(c[1] > c[4] for c in cells)
@@ -306,7 +306,7 @@ def test_reading_uses_hand_derived_numbers() -> None:
     )
     assert "about 22.0 ms in the tables above" in text
     assert "Across 100 to 900 journal lines" in text
-    assert "between 4.0 and 6.3 s." in text
+    assert "between 4.0 and 6.3 s," in text
     assert "and 2 sizes on one machine" in text
     assert "at or below 31.0 ms." in text
     assert "one seed, 3 runs." in text

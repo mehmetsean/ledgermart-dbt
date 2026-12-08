@@ -27,7 +27,7 @@ The layered build is slower than the naive query at every size tried, because it
 
 ## Limits
 - One machine and one seed. Numbers from another machine can differ.
-- The recorded run was on a busy machine. The tables show medians of three runs with no spread, so the noise between runs is not in the file.
+- The tables show medians of three runs with no spread, so the noise between runs is not in the file.
 - The naive queries are written by the same author as the models and use the same account rules, so equality shows that the layering does not change the numbers. It does not show that the account rules are right. The hand-derived test covers the rules on a small ledger.
 - Only DuckDB is measured.
 - The timing includes dbt start up for each run, which a long-running service would not pay each time.

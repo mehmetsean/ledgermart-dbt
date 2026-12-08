@@ -70,7 +70,7 @@ query return the same rows in the same order. A difference stops the run.
 
 - A fresh layered build is slower than the naive query in every row. The build pays for dbt start up and for writing tables. The naive query only reads.
 - Reading a built table took between 9.8 and 17.6 ms and the naive query between 13.5 and 21.1 ms. The largest gap between the two in one row is about 8.7 ms in the tables above. Which one is faster can change between runs, and no significance test was run.
-- Across 78 to 30814 journal lines the dbt run took between 4.2 and 5.4 s. Fixed costs dominate, and 4 sizes on one machine show no growth rate. At the 4 sizes tested, the naive query stayed at or below 21.1 ms.
+- Across 78 to 30814 journal lines the dbt run took between 4.2 and 5.4 s, and 4 sizes on one machine show no growth trend in these runs and no growth rate is fitted. At the 4 sizes tested, the naive query stayed at or below 21.1 ms.
 - The layers are not a speed claim. They are for shared logic that is written once, tested once and reused by every report (see ADR 0004 and ADR 0015).
 - One machine, one seed, 3 runs. Numbers from another machine can differ.
 - The script does not record other work running on the machine. The tables show medians of 3 runs with no spread, so the noise between runs is not in the file.
