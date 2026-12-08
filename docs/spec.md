@@ -27,7 +27,7 @@ Layers.
    - Facts, built: `fct_trial_balance_monthly`, one row per account and month with opening, debits, credits and closing in integer cents and an enforced contract (ADR 0007).
    - Facts, built: `fct_ar_open_item` and `fct_ap_open_item`, grain open invoice at month end, with an aging bucket (see models/marts and ADR 0009). Built: `fct_cash_bridge_monthly`, grain month end, from the cash bridge intermediate model, with a boolean `ties_to_bank` (see models/marts and ADR 0010).
    - Reports: monthly income statement and monthly balance sheet, AR aging and AP aging are built.
-4. Semantic layer, built, see models/marts: `semantic_models.yml` and `metrics.yml` with five semantic models (trial balance, income statement, AR open items, AP open items, cash bridge) and eight metrics (revenue, operating expense, net income, open AR, open AP, ending cash, total debits, total credits). The entities are account, period, customer and vendor. It is pinned to dbt-core 1.12.7 with dbt-metricflow 0.16.0 and validated with `dbt parse` and `mf validate-configs` (scripts/validate_semantic_layer.py, ADR 0011).
+4. Semantic layer, built, see models/marts: `semantic_models.yml` and `metrics.yml` with five semantic models (trial balance, income statement, AR open items, AP open items, cash bridge) and eight metrics (revenue, operating expense, net income, open AR, open AP, ending cash, total debits, total credits). The entities are account, period, customer and vendor. It is pinned to dbt-core 1.12.8 with dbt-metricflow 0.16.0 and validated with `dbt parse` and `mf validate-configs` (scripts/validate_semantic_layer.py, ADR 0011).
 
 Tests.
 
