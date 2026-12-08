@@ -23,7 +23,7 @@ dbt = [
 dev = [
     "pytest==9.2.0",
     "pytest-cov==7.1.0",
-    "hypothesis==6.170.23",
+    "hypothesis==6.170.29",
     "ruff==0.17.6",
     "mypy==2.4.1",
     "sqlfluff==4.5.0",
